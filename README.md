@@ -39,13 +39,13 @@ curl -fsSL https://raw.githubusercontent.com/zgeoff/pomcp/main/install.sh | sh
 
 Run the PATH command the installer prints for your current shell. Rerun the installer to update.
 
-Or use `npm install -g @zgeoff/pomcp` (Node.js 22+) or extract the
-[release archive](https://github.com/zgeoff/pomcp/releases/latest) and add its folder to PATH. Run
-`pomcp doctor --setup` after either.
+To install manually, run `npm install -g @zgeoff/pomcp` (Node.js 22+). Or extract the
+[release archive](https://github.com/zgeoff/pomcp/releases/latest) and add its folder to PATH. In
+either case, run `pomcp doctor --setup` next.
 
 ## Usage
 
-Save in PoB. Check the version and folder, then use your build name in place of `Ranger`.
+Save your build in PoB. Check the version and folder. Replace `Ranger` with your build name.
 
 ```sh
 pomcp doctor --human
@@ -63,7 +63,7 @@ Your client can send builds and notes to its model provider. Use this entry for 
 { "mcpServers": { "pomcp": { "command": "pomcp", "args": ["mcp"] } } }
 ```
 
-If the client can't find `pomcp`, use the printed path as `command`. Use `/` in Windows paths.
+If the client can't find `pomcp`, set `command` to the printed file path. Use `/` in Windows paths.
 
 ## Features
 
