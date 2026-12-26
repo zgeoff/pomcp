@@ -61,6 +61,7 @@ test('it stages both archives and records the exact native and launcher tarballs
       version,
       file: ctx.linuxPackage,
       sha256: Bun.SHA256.hash(ctx.linuxPackage, 'hex'),
+      integrity: `sha512-${Bun.SHA512.hash(ctx.linuxPackage, 'base64')}`,
     },
     {
       folder,
@@ -68,6 +69,7 @@ test('it stages both archives and records the exact native and launcher tarballs
       version,
       file: ctx.windowsPackage,
       sha256: Bun.SHA256.hash(ctx.windowsPackage, 'hex'),
+      integrity: `sha512-${Bun.SHA512.hash(ctx.windowsPackage, 'base64')}`,
     },
   ];
 
@@ -78,6 +80,7 @@ test('it stages both archives and records the exact native and launcher tarballs
       version,
       file: ctx.launcher,
       sha256: Bun.SHA256.hash(ctx.launcher, 'hex'),
+      integrity: `sha512-${Bun.SHA512.hash(ctx.launcher, 'base64')}`,
     },
   ];
 

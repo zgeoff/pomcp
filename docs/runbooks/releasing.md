@@ -28,8 +28,8 @@ branch or [test them locally](../guides/build.md).
    bumps the minor version. Before releasing 1.0, set `merge: false` in `main.yml` to require a
    manual merge.
 2. Open the Main run for the release pull request's merge commit. Check that the GitHub release tag
-   points to that commit. A later run can tag an earlier merge but cannot ship its own files under
-   that tag.
+   points to that commit. If that run fails before tagging, rerun it. Later pushes wait for the tag
+   before they can release.
 3. Download both archives and `SHA256SUMS` from the GitHub release into one folder. Run
    `sha256sum -c SHA256SUMS` there. Expect `OK` for each archive.
 4. On npm, check that all three versions match and each package has provenance for the release
@@ -40,6 +40,13 @@ branch or [test them locally](../guides/build.md).
 Fix the cause of the failure and rerun **only the failed jobs** of the original push run. A rebuild
 can produce different bytes. The upload job skips matching assets and refuses to overwrite an asset
 with different contents. The publish jobs skip published versions.
+
+If an interrupted upload blocks a retry, inspect the asset on GitHub. Remove only an empty upload in
+the `starter` state. Never replace a completed asset.
+
+If npm reports a different integrity value, stop and ship a patch. npm cannot replace an existing
+version. If npm has yet to list a successful publish, rerun the verification job once the package
+appears.
 
 If you can no longer retrieve the tested files from a push run for the release commit, ship a new
 patch version. Never move a tag to a later commit.

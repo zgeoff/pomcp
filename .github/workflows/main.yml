@@ -6,7 +6,9 @@ on:
     inputs:
       tests: { type: string, default: '' }
 permissions: { contents: read }
+# chex-allow main-run-concurrency: a newer push must not displace the only run that can ship the release merge
 concurrency:
+  queue: max
   group:
     ${{ github.event_name == 'push' && 'main-run-push' || format('main-run-{0}', github.run_id) }}
   cancel-in-progress: false
@@ -26,14 +28,15 @@ jobs:
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
-      needs.binaries.result == 'success' }}
+      needs.binaries.result == 'success' && (needs.binaries.outputs.mode == 'ship' ||
+      needs.binaries.outputs.mode == 'update') }}
     concurrency: { group: release, cancel-in-progress: false, queue: max }
     permissions: { contents: write, pull-requests: write }
     uses: zgeoff/tools/.github/workflows/release-please.yml@ce91646b80c52d577dd1ed944fdc901af04831c7 # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
       merge: true
-      sync-command: bun install --ignore-scripts && bun run format
+      sync-command: bun install --lockfile-only --ignore-scripts
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
@@ -41,8 +44,8 @@ jobs:
   release-assets:
     needs: [release, binaries]
     if: >-
-      github.event_name == 'push' && needs.binaries.outputs.version != '' &&
-      needs.binaries.outputs.version != '0.1.0'
+      github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' && needs.binaries.outputs.mode
+      == 'ship'
     permissions: { contents: write, id-token: write, attestations: write }
     uses: zgeoff/tools/.github/workflows/release-assets.yml@ce91646b80c52d577dd1ed944fdc901af04831c7 # main
     with:
@@ -52,7 +55,9 @@ jobs:
 
   publish-native:
     needs: [release-assets, binaries]
-    if: github.event_name == 'push' && needs.release-assets.outputs.tag != ''
+    if: >-
+      github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' &&
+      needs.release-assets.outputs.tag != ''
     concurrency: { group: npm-publish, cancel-in-progress: false, queue: max }
     permissions: { contents: read, id-token: write }
     uses: zgeoff/tools/.github/workflows/npm-publish.yml@ce91646b80c52d577dd1ed944fdc901af04831c7 # main
@@ -60,12 +65,26 @@ jobs:
       artifact: npm-${{ needs.binaries.outputs.bundle }}
       packed: ${{ needs.binaries.outputs.native }}
 
+  verify-native:
+    needs: [publish-native, binaries]
+    uses: ./.github/workflows/verify-npm.yml
+    with:
+      packed: ${{ needs.binaries.outputs.native }}
+
   publish:
-    needs: [publish-native, release-assets, binaries]
-    if: github.event_name == 'push' && needs.release-assets.outputs.tag != ''
+    needs: [verify-native, release-assets, binaries]
+    if: >-
+      github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' &&
+      needs.release-assets.outputs.tag != ''
     concurrency: { group: npm-publish, cancel-in-progress: false, queue: max }
     permissions: { contents: read, id-token: write }
     uses: zgeoff/tools/.github/workflows/npm-publish.yml@ce91646b80c52d577dd1ed944fdc901af04831c7 # main
     with:
       artifact: npm-${{ needs.binaries.outputs.bundle }}
+      packed: ${{ needs.binaries.outputs.wrapper }}
+
+  verify-launcher:
+    needs: [publish, binaries]
+    uses: ./.github/workflows/verify-npm.yml
+    with:
       packed: ${{ needs.binaries.outputs.wrapper }}

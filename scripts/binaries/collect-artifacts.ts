@@ -5,7 +5,7 @@ import { name, version } from '../../packages/pomcp/package.json';
 
 const output = process.env['GITHUB_OUTPUT'];
 
-assert.ok(output);
+assert.ok(output !== undefined && output !== '');
 assert.match(version, /^\d+\.\d+\.\d+$/u);
 
 const assets = 'dist/assets';
@@ -22,7 +22,7 @@ const wrapper = {
   name,
   version,
   file: launcher,
-  sha256: await readSHA256(join('dist/linux-x64', launcher)),
+  ...(await readDigests(join('dist/linux-x64', launcher))),
 };
 
 for (const platform of ['linux-x64', 'win32-x64']) {
@@ -31,7 +31,7 @@ for (const platform of ['linux-x64', 'win32-x64']) {
   const archive = `pomcp-v${version}-${platform}.${extension}`;
   const file = `zgeoff-pomcp-${platform}-${version}.tgz`;
 
-  const sha256 = await readSHA256(join(directory, file));
+  const digests = await readDigests(join(directory, file));
 
   const checksum = `${await readSHA256(join(directory, archive))}  ${archive}`;
 
@@ -42,7 +42,7 @@ for (const platform of ['linux-x64', 'win32-x64']) {
 
   assert.deepStrictEqual(
     manifest.trimEnd().split('\n').toSorted(),
-    [checksum, `${sha256}  ${file}`, `${wrapper.sha256}  ${launcher}`].toSorted(),
+    [checksum, `${digests.sha256}  ${file}`, `${wrapper.sha256}  ${launcher}`].toSorted(),
   );
 
   await copyFile(join(directory, archive), join(assets, archive));
@@ -51,7 +51,7 @@ for (const platform of ['linux-x64', 'win32-x64']) {
   sums.push(checksum);
 
   // The launcher manifest owns the release version of both generated packages.
-  native.push({ folder: wrapper.folder, name: `${name}-${platform}`, version, file, sha256 });
+  native.push({ folder: wrapper.folder, name: `${name}-${platform}`, version, file, ...digests });
 }
 
 await copyFile(join('dist/linux-x64', launcher), join(packages, launcher));
@@ -75,4 +75,13 @@ async function readSHA256(path: string) {
   const bytes = await Bun.file(path).bytes();
 
   return Bun.SHA256.hash(bytes, 'hex');
+}
+
+async function readDigests(path: string) {
+  const bytes = await Bun.file(path).bytes();
+
+  return {
+    sha256: Bun.SHA256.hash(bytes, 'hex'),
+    integrity: `sha512-${Bun.SHA512.hash(bytes, 'base64')}`,
+  };
 }
