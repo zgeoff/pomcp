@@ -12,26 +12,38 @@ try {
     Write-Host "Installing stable with PowerShell $($PSVersionTable.PSVersion)"
     $installer | Invoke-Expression
     $executable = Join-Path $directory 'pomcp.exe'
-    $original = (Get-FileHash -LiteralPath $executable).Hash
     foreach ($name in 'pomcp-worker.exe', 'LICENSE', 'THIRD-PARTY.txt') {
         if (!(Test-Path -LiteralPath (Join-Path $directory $name) -PathType Leaf)) {
             throw "Missing $name"
         }
     }
 
-    Remove-Item -LiteralPath (Join-Path $directory 'LICENSE')
-    $installer | Invoke-Expression
-    if (!(Test-Path -LiteralPath (Join-Path $directory 'LICENSE'))) { throw 'Update failed' }
-
+    $archive = 'pomcp-v0.1.0-win32-x64.zip'
+    $zip = Join-Path $root $archive
+    $files = 'pomcp.exe', 'pomcp-worker.exe', 'LICENSE', 'THIRD-PARTY.txt'
+    Compress-Archive -LiteralPath ($files | ForEach-Object { Join-Path $directory $_ }) -DestinationPath $zip
+    $hash = (Get-FileHash -LiteralPath $zip).Hash
+    Set-Content -LiteralPath (Join-Path $root 'SHA256SUMS') -Value "$hash  $archive"
     function Invoke-RestMethod { @{ tag_name = '@zgeoff/pomcp@0.1.0' } }
     function Invoke-WebRequest([string]$Uri, [switch]$UseBasicParsing, [string]$OutFile) {
-        if ($Uri.EndsWith('/SHA256SUMS')) {
-            Set-Content -LiteralPath $OutFile -Value (('0' * 64) + '  pomcp-v0.1.0-win32-x64.zip')
-        } else {
-            Set-Content -LiteralPath $OutFile -Value 'truncated'
-        }
+        Copy-Item -LiteralPath (Join-Path $root (Split-Path $Uri -Leaf)) -Destination $OutFile
     }
 
+    [IO.Directory]::Move($directory, "$directory.previous")
+    $installer | Invoke-Expression
+    $original = (Get-FileHash -LiteralPath $executable).Hash
+    $license = Join-Path $directory 'LICENSE'
+    Set-Content -LiteralPath $license -Value 'player notes'
+    try {
+        $installer | Invoke-Expression
+        throw 'Replaced an unrelated file'
+    } catch {
+        if ($_.Exception.Message -notlike '*Files changed*') { throw }
+        Write-Host $_.Exception.Message
+    }
+    if ((Get-Content -LiteralPath $license) -ne 'player notes') { throw 'Lost player notes' }
+
+    Set-Content -LiteralPath $zip -Value 'truncated'
     try {
         $installer | Invoke-Expression
         throw 'Accepted a corrupt update'
@@ -40,7 +52,7 @@ try {
         Write-Host $_.Exception.Message
     }
     if ((Get-FileHash -LiteralPath $executable).Hash -ne $original) { throw 'Lost previous install' }
-    if (@(Get-ChildItem -LiteralPath $env:LOCALAPPDATA -Force).Count -ne 1) { throw 'Left temporary files' }
+    if (@(Get-ChildItem -LiteralPath $env:LOCALAPPDATA -Filter '.pomcp-*' -Force).Count -ne 0) { throw 'Left temporary files' }
     & $executable doctor --human
     if ($LASTEXITCODE -ne 0) { throw 'Cannot run installed worker' }
 } finally {

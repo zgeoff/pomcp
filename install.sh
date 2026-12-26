@@ -13,6 +13,14 @@
 	*) fail "unsupported target $target. Use Linux x64." ;;
 	esac
 
+	dir=${HOME:?Set HOME to your home directory}/.local/pomcp
+	previous=$dir.previous
+	if [ -e "$previous" ] || [ -L "$previous" ]; then
+		[ ! -e "$dir" ] && [ ! -L "$dir" ] && [ ! -L "$previous" ] && [ -f "$previous/.pomcp-install" ] ||
+			fail "check $previous and move it aside before updating"
+		mv -T "$previous" "$dir"
+	fi
+
 	releases=https://github.com/zgeoff/pomcp/releases
 	latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$releases/latest") ||
 		fail "cannot read the latest release at $releases"
@@ -23,12 +31,12 @@
 	version=${tag##*@}
 	archive=pomcp-v$version-linux-x64.tar.gz
 	url=$releases/download/%40zgeoff/pomcp%40$version
-	dir=${HOME:?Set HOME to your home directory}/.local/pomcp
 	mkdir -p "$HOME/.local"
 	tmp=$(mktemp -d "$HOME/.local/.pomcp.XXXXXXXX")
+	updating=false
 	trap '
-		if [ -d "$tmp/previous" ] && [ -d "$tmp/bin" ]; then
-			mv -T "$tmp/previous" "$dir" || fail "restore your previous install from $tmp/previous"
+		if "$updating" && [ -d "$previous" ] && [ ! -e "$dir" ]; then
+			mv -T "$previous" "$dir" || fail "restore your previous install from $previous"
 		fi
 		rm -rf "$tmp"
 	' EXIT
@@ -37,19 +45,21 @@
 	printf 'Downloading %s\n' "$archive"
 	curl -fsSL "$url/SHA256SUMS" -o "$tmp/SHA256SUMS" || fail "cannot download $url/SHA256SUMS"
 	want=$(awk -v name="$archive" '
-		$2 == name { count++; hash = $1; fields = NF }
-		END {
-			if (count != 1 || fields != 2 || length(hash) != 64) exit 1
-			print hash
-		}' "$tmp/SHA256SUMS") || fail "expected one entry for $archive in SHA256SUMS"
+		substr($0, 65) == "  " name { print substr($0, 1, 64) }
+	' "$tmp/SHA256SUMS")
+	[ "${#want}" -eq 64 ] || fail "expected one entry for $archive in SHA256SUMS"
 	curl -fsSL "$url/$archive" -o "$tmp/$archive" || fail "cannot download $url/$archive"
 	got=$(sha256sum <"$tmp/$archive")
 	[ "${got%% *}" = "$want" ] || fail "$archive does not match SHA256SUMS. Retry the download."
 
+	set -- pomcp pomcp-worker LICENSE THIRD-PARTY.txt
+	tar -tzvf "$tmp/$archive" >"$tmp/contents" || fail "cannot read $archive"
+	awk 'substr($0,1,1) != "-" { exit 1 } END { if (NR != 4) exit 1 }' "$tmp/contents" ||
+		fail "expected four regular files in $archive"
 	mkdir "$tmp/bin"
-	tar --no-same-owner -xzf "$tmp/$archive" -C "$tmp/bin" pomcp pomcp-worker LICENSE THIRD-PARTY.txt ||
+	tar --no-same-owner -xzf "$tmp/$archive" -C "$tmp/bin" "$@" ||
 		fail "cannot extract $archive. Check free space and retry."
-	printf '%s\n' "$tag" >"$tmp/bin/.pomcp-install"
+	(cd "$tmp/bin" && sha256sum "$@") >"$tmp/bin/.pomcp-install"
 	"$tmp/bin/pomcp" doctor --setup --human </dev/null || fail "setup failed. Fix the error above and rerun the installer."
 
 	if [ -e "$dir" ] || [ -L "$dir" ]; then
@@ -58,9 +68,14 @@
 			-name pomcp -o -name pomcp-worker -o -name LICENSE -o \
 			-name THIRD-PARTY.txt -o -name .pomcp-install \) \) -print -quit)
 		[ -z "$extra" ] || fail "move $extra out of $dir before updating"
-		mv -T "$dir" "$tmp/previous"
+		(cd "$dir" && sha256sum "$@") >"$tmp/current"
+		cmp -s "$tmp/current" "$dir/.pomcp-install" || fail "files changed. Move $dir aside before updating."
+		updating=true
+		mv -T "$dir" "$previous"
 	fi
 	mv -T "$tmp/bin" "$dir" || fail "cannot install to $dir"
+
+	if "$updating"; then rm -rf "$previous"; fi
 
 	printf 'Installed %s to %s/pomcp\nFor this shell, run:\n' "$tag" "$dir"
 	printf 'export PATH="%s"\n' "\$HOME/.local/pomcp:\$PATH"

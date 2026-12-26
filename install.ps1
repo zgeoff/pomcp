@@ -10,8 +10,25 @@
     $directory = Join-Path $env:LOCALAPPDATA 'pomcp'
     $temp = Join-Path $env:LOCALAPPDATA ('.pomcp-' + [guid]::NewGuid())
     $stage = Join-Path $temp 'bin'
-    $previous = Join-Path $temp 'previous'
+    $previous = "$directory.previous"
+    if (Test-Path -LiteralPath $previous) {
+        $backup = Get-Item -LiteralPath $previous -Force
+        if ((Test-Path -LiteralPath $directory) -or ($backup.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            !(Test-Path -LiteralPath (Join-Path $previous '.pomcp-install') -PathType Leaf)) {
+            throw "Check $previous and move it aside before updating."
+        }
+        [IO.Directory]::Move($previous, $directory)
+    }
     $files = 'pomcp.exe', 'pomcp-worker.exe', 'LICENSE', 'THIRD-PARTY.txt'
+    function Get-InstallHashes($folder) {
+        foreach ($file in $files) {
+            $path = Join-Path $folder $file
+            if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing file $path." }
+            (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+        }
+    }
+
+    $updating = $false
     $protocol = [Net.ServicePointManager]::SecurityProtocol
     New-Item -ItemType Directory -Path $temp | Out-Null
     try {
@@ -37,12 +54,10 @@
         }
 
         Expand-Archive -LiteralPath $zip -DestinationPath $stage
-        foreach ($file in $files) {
-            if (!(Test-Path -LiteralPath (Join-Path $stage $file) -PathType Leaf)) {
-                throw "$archive is missing $file. Check the release on GitHub."
-            }
+        if (@(Get-ChildItem -LiteralPath $stage -Force).Count -ne $files.Count) {
+            throw "Expected four files in $archive. Check the release on GitHub."
         }
-        Set-Content -LiteralPath (Join-Path $stage '.pomcp-install') -Value $release.tag_name
+        Set-Content -LiteralPath (Join-Path $stage '.pomcp-install') -Value (Get-InstallHashes $stage)
         & (Join-Path $stage 'pomcp.exe') doctor --setup --human
         if ($LASTEXITCODE -ne 0) { throw 'Setup failed. Fix the error above and rerun the installer.' }
 
@@ -53,18 +68,25 @@
                 throw "Move $directory aside before installing."
             }
             foreach ($item in Get-ChildItem -LiteralPath $directory -Force) {
-                if ($item.PSIsContainer -or $item.Name -notin ($files + '.pomcp-install')) {
+                if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                    $item.Name -notin ($files + '.pomcp-install')) {
                     throw "Move $item out of $directory before updating."
                 }
             }
+            $expected = Get-Content -LiteralPath (Join-Path $directory '.pomcp-install')
+            if (($expected -join ',') -ne ((Get-InstallHashes $directory) -join ',')) {
+                throw "Files changed. Move $directory aside before updating."
+            }
+            $updating = $true
             [IO.Directory]::Move($directory, $previous)
         }
         [IO.Directory]::Move($stage, $directory)
+        if ($updating) { Remove-Item -LiteralPath $previous -Force -Recurse }
         Write-Host "Installed pomcp $version to $directory\pomcp.exe"
         Write-Host 'For this shell, run: $env:Path = "$env:LOCALAPPDATA\pomcp;$env:Path"'
     } finally {
         [Net.ServicePointManager]::SecurityProtocol = $protocol
-        if ([IO.Directory]::Exists($previous) -and [IO.Directory]::Exists($stage)) {
+        if ($updating -and [IO.Directory]::Exists($previous) -and ![IO.Directory]::Exists($directory)) {
             [IO.Directory]::Move($previous, $directory)
         }
         Remove-Item -LiteralPath $temp -Recurse -Force

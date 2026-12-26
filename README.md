@@ -14,7 +14,7 @@
 
 **pomcp** lets your agent try gear and passive changes on a saved Path of Building (PoE2) character.
 
-> Try Dawn Spiral in place of my Ruby Ring. Am I still fire capped? Save the swap.
+> Swap my +30% fire Ruby Ring for Dawn Spiral, a Gold Ring with +80 Life. Still capped? Save it.
 
 On a level 72 Ranger in PoB 0.28.0, Life rose **894 → 974** but Fire Resistance fell **75% → 45%**.
 Your agent saves a separate proposal with notes. In PoB, open **Compare > Import > Import from
@@ -34,7 +34,7 @@ Invoke-RestMethod -UseBasicParsing https://raw.githubusercontent.com/zgeoff/pomc
 
 ```sh
 # Linux x64
-curl -fsSL https://raw.githubusercontent.com/zgeoff/pomcp/main/install.sh | sh
+(installer=$(curl -fsSL https://raw.githubusercontent.com/zgeoff/pomcp/main/install.sh) && printf %s "$installer" | sh)
 ```
 
 Run the PATH command the installer prints for your current shell. Rerun the installer to update.
@@ -50,7 +50,7 @@ Save your build in PoB. Check the version and folder. Replace `Ranger` with your
 ```sh
 pomcp doctor --human
 pomcp builds --human
-pomcp run --build Ranger --code "return pob.recalculate().Life" --human
+pomcp run --build "Ranger" --code "return pob.recalculate().Life" --human
 ```
 
 Expect your maximum Life. [Can't find your build?](./docs/reference/session.md#setup-and-discovery)

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, rename, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createStubBin, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -33,13 +33,18 @@ esac`,
   await $`tar -czf ${archive} pomcp pomcp-worker LICENSE THIRD-PARTY.txt`.cwd(tempDirectory);
   await $`sha256sum ${archive} > SHA256SUMS`.cwd(tempDirectory);
 
+  const stdin = await Bun.file(join(import.meta.dir, 'install.sh')).text();
+
   const install = (status = 0) =>
     runBashScript({
-      script: join(import.meta.dir, 'install.sh'),
-      args: [],
+      script: '-c',
+      args: ['exec sh'],
+      stdin,
       tempDirectory,
       stubDirectory,
       commands: [
+        'sh',
+        'cmp',
         'uname',
         'grep',
         'sed',
@@ -60,6 +65,7 @@ esac`,
   return {
     install,
     stubDirectory,
+    tempDirectory,
     local,
     directory,
     archive: join(tempDirectory, archive),
@@ -112,11 +118,11 @@ test('it rejects an unsupported architecture before downloading', async () => {
   });
 });
 
-test('it rejects a checksum for a similarly named archive', async () => {
+test.each(['.bak', ' '])('it rejects a checksum for an archive with suffix %j', async (suffix) => {
   const ctx = await setupTest();
   const sums = await Bun.file(ctx.sums).text();
 
-  await writeFile(ctx.sums, `${sums.trimEnd()}.bak\n`);
+  await writeFile(ctx.sums, `${sums.trimEnd()}${suffix}\n`);
 
   const result = await ctx.install();
 
@@ -178,8 +184,7 @@ test('it keeps the existing install when setup fails during an update', async ()
 
   const file = join(ctx.directory, 'pomcp');
 
-  await writeFile(file, 'previous version');
-
+  const previous = await Bun.file(file).text();
   const result = await ctx.install(1);
 
   expect(result).toStrictEqual({
@@ -190,11 +195,75 @@ test('it keeps the existing install when setup fails during an update', async ()
 
   const content = await Bun.file(file).text();
 
-  expect(content).toBe('previous version');
+  expect(content).toBe(previous);
 
   const remaining = await readdir(ctx.local);
 
   expect(remaining).toStrictEqual(['pomcp']);
+});
+
+test('it keeps a user document saved over a notice', async () => {
+  const ctx = await setupTest();
+
+  await ctx.install();
+
+  const file = join(ctx.directory, 'LICENSE');
+
+  await writeFile(file, 'notes');
+
+  const result = await ctx.install();
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.any(String),
+    stderr: expect.stringContaining('files changed'),
+  });
+
+  const content = await Bun.file(file).text();
+
+  expect(content).toBe('notes');
+});
+
+test('it restores an interrupted install before retrying a failed download', async () => {
+  const ctx = await setupTest();
+
+  await ctx.install();
+
+  await rename(ctx.directory, `${ctx.directory}.previous`);
+  await writeFile(ctx.archive, 'truncated');
+
+  const result = await ctx.install();
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.any(String),
+    stderr: expect.stringContaining('does not match'),
+  });
+
+  const remaining = await readdir(ctx.local);
+
+  expect(remaining).toStrictEqual(['pomcp']);
+});
+
+test('it refuses an archive with a link in place of the executable', async () => {
+  const ctx = await setupTest();
+
+  await rename(join(ctx.tempDirectory, 'pomcp'), join(ctx.tempDirectory, 'other'));
+  await symlink('/bin/true', join(ctx.tempDirectory, 'pomcp'));
+
+  await $`tar -czf ${ctx.archive} pomcp pomcp-worker LICENSE THIRD-PARTY.txt`.cwd(
+    ctx.tempDirectory,
+  );
+
+  await $`sha256sum pomcp-v0.1.0-linux-x64.tar.gz > SHA256SUMS`.cwd(ctx.tempDirectory);
+
+  const result = await ctx.install();
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining('Downloading'),
+    stderr: expect.stringContaining('regular files'),
+  });
 });
 
 test('it restores the previous install when the final rename fails', async () => {
@@ -204,7 +273,7 @@ test('it restores the previous install when the final rename fails', async () =>
 
   const file = join(ctx.directory, 'pomcp');
 
-  await writeFile(file, 'previous version');
+  const previous = await Bun.file(file).text();
 
   createStubBin(ctx.stubDirectory, 'mv', {
     script: `#!/bin/sh
@@ -224,7 +293,7 @@ esac`,
 
   const content = await Bun.file(file).text();
 
-  expect(content).toBe('previous version');
+  expect(content).toBe(previous);
 
   const remaining = await readdir(ctx.local);
 

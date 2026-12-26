@@ -56,10 +56,6 @@ jobs:
         with:
           bun-version-file: .bun-version
           no-cache: true
-      - name: Test the stable installer in Windows PowerShell
-        if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
-        shell: powershell
-        run: ./install.test.ps1
       - name: Enable MSVC
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
