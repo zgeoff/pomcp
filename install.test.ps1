@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $local = $env:LOCALAPPDATA
+$installation = $env:POMCP_POB_DIR
 $root = Join-Path ([IO.Path]::GetTempPath()) ("pomcp test " + [guid]::NewGuid())
 $env:LOCALAPPDATA = Join-Path $root 'Local'
 $directory = Join-Path $env:LOCALAPPDATA 'pomcp'
@@ -7,6 +8,11 @@ $installer = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'install.ps1
 
 New-Item -ItemType Directory -Path $env:LOCALAPPDATA | Out-Null
 try {
+    $env:POMCP_POB_DIR = Join-Path $root 'PoB2'
+    New-Item -ItemType Directory -Path $env:POMCP_POB_DIR | Out-Null
+    tar.exe -xf (Join-Path $PSScriptRoot 'dist/portable.zip') -C $env:POMCP_POB_DIR
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot extract the portable PoB2 fixture.' }
+
     Write-Host "Installing 0.1.0 with PowerShell $($PSVersionTable.PSVersion)"
     $fixture = '0.1.0'
     $archive = "pomcp-v$fixture-win32-x64.zip"
@@ -75,5 +81,6 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Cannot run installed worker' }
 } finally {
     $env:LOCALAPPDATA = $local
+    $env:POMCP_POB_DIR = $installation
     Remove-Item -LiteralPath $root -Recurse -Force
 }

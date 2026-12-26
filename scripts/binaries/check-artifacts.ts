@@ -112,13 +112,6 @@ try {
     assert.equal(after, xml);
     process.stdout.write(`Verified ${command.join(' ')}\n`);
   }
-
-  if (windows && process.env['GITHUB_EVENT_NAME'] === 'workflow_dispatch') {
-    await $`powershell.exe -NoProfile -File ./install.test.ps1`.env({
-      ...process.env,
-      POMCP_POB_DIR: installation,
-    });
-  }
 } finally {
   await rm(folder, { recursive: true, force: true });
 }

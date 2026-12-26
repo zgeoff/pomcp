@@ -74,8 +74,12 @@ jobs:
         run:
           curl -fsSL --retry 3 -o dist/portable.zip
           https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/download/v0.28.0/PathOfBuildingCommunity-PoE2-Portable.zip
-      - name: Verify installed tarballs, extracted archive and Windows installer on dispatch
+      - name: Verify installed tarballs and extracted archive
         run: bun run --silent ci:artifacts
+      - name: Test the previous release and the branch installer in Windows PowerShell
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        shell: powershell
+        run: ./install.test.ps1
       - name: Keep tested packages and archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
