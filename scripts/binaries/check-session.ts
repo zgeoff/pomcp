@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { checkJewels } from './check-jewels.ts';
+import { checkRepeatedOpens } from './check-repeated-opens.ts';
 import type { Release } from './types.ts';
 
 interface Fixture {
@@ -328,6 +329,8 @@ Historic]])
 
       await rename(missing, part);
       await refused('return pob.version()', /Timeless Jewel/u);
+      await request('tools/call', { name: 'pomcp_reset', arguments: {} });
+      await checkRepeatedOpens(directory, check);
     }
   } finally {
     await child.stdin.end();

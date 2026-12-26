@@ -48,13 +48,18 @@ local function readBinary(kind, name)
     return bytes
 end
 
+-- LuaJIT can otherwise wait until the heap doubles, past the worker limit.
+local function collectUnderPressure()
+    if collectgarbage("count") > 480 * 1024 then collectgarbage() end
+end
+
 -- Reuse tree reads within one call, leaving room for a simultaneous Abyss lookup.
 local treeCache, cachedBytes = {}, 0
 setmetatable(files, { __index = function(_, path)
     if trees[path] then
         if treeCache[path] then return treeCache[path] end
         -- A full source search creates temporary lines across every tree version.
-        if collectgarbage("count") > 480 * 1024 then collectgarbage() end
+        collectUnderPressure()
         local text = readBinary(wire.tree, path)
         if cachedBytes + #text <= 32 * 1024 * 1024 then
             treeCache[path] = text
@@ -149,11 +154,23 @@ local function active()
     return build
 end
 
+local function finishBuild()
+    agent.build = engine.build
+    active()
+    if engine.data.timelessJewelTypes then
+        -- PoE 1 caches every parsed version. The build keeps the latest tree
+        -- and each spec keeps its own tree, so unused versions can expire.
+        local trees = engine.launch.main.tree
+        if not getmetatable(trees) then setmetatable(trees, { __mode = "v" }) end
+        -- Only now has PoB replaced the previous build's tabs and passive specs.
+        collectgarbage()
+    end
+end
+
 local function openXML(xml)
     agent.build = nil
     engine.loadBuildFromXML(xml, "pomcp")
-    agent.build = engine.build
-    active()
+    finishBuild()
 end
 
 function pob.open(name)
@@ -164,8 +181,7 @@ function pob.reload() openXML(request(kinds.reload)) end
 function pob.new()
     request(kinds.detach)
     engine.newBuild()
-    agent.build = engine.build
-    active()
+    finishBuild()
 end
 function pob.load(text)
     assert(type(text) == "string", "give XML or a share code")
@@ -176,6 +192,7 @@ local function recalculate()
     build.configTab:BuildModList()
     build.buildFlag = true
     engine.runCallback("OnFrame")
+    if engine.data.timelessJewelTypes then collectUnderPressure() end
     return active().calcsTab.mainOutput
 end
 local function export()
