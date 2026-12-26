@@ -28,8 +28,8 @@ jobs:
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
-      needs.binaries.result == 'success' && (needs.binaries.outputs.mode == 'ship' ||
-      needs.binaries.outputs.mode == 'update') }}
+      needs.binaries.result == 'success' && contains(fromJSON('["ship","update"]'),
+      needs.binaries.outputs.mode) }}
     concurrency: { group: release, cancel-in-progress: false, queue: max }
     permissions: { contents: write, pull-requests: write }
     uses: zgeoff/tools/.github/workflows/release-please.yml@ce91646b80c52d577dd1ed944fdc901af04831c7 # main
