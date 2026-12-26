@@ -10,10 +10,15 @@ const output = process.env['GITHUB_OUTPUT'];
 assert.ok(output !== undefined && output !== '');
 assert.equal(versions['.'], version);
 
-const changes = await $`git diff --name-only HEAD^ HEAD -- .release-please-manifest.json`.text();
+const previous: unknown =
+  version === '0.1.0' ? versions : await $`git show HEAD^:.release-please-manifest.json`.json();
+
+assert.ok(typeof previous === 'object' && previous !== null && '.' in previous);
+assert.ok(typeof previous['.'] === 'string');
+
 const tags = await $`git tag --merged HEAD --list ${name}@${version}`.text();
 
-const mode = pickReleaseMode(version, changes !== '', tags !== '');
+const mode = pickReleaseMode(version, previous['.'], tags !== '');
 
 process.stdout.write(`Release mode for ${name}@${version}: ${mode}\n`);
 

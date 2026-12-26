@@ -37,12 +37,15 @@ branch or [test them locally](../guides/build.md).
 
 ## Recover a partial release
 
-Fix the cause of the failure and rerun **only the failed jobs** of the original push run. A rebuild
-can produce different bytes. The upload job skips matching assets and refuses to overwrite an asset
-with different contents. The publish jobs skip published versions.
+Fix the cause of the failure. In the original push run, rerun the failed jobs. A rebuild can produce
+different bytes. The upload job skips matching assets and refuses to overwrite an asset with
+different contents. The publish jobs skip published versions.
 
 If an interrupted upload blocks a retry, inspect the asset on GitHub. Remove only an empty upload in
 the `starter` state. Never replace a completed asset.
+
+If a publish job skipped a missing package, rerun that publish job and its dependents in the
+original run. Rerunning verification alone cannot publish a missing package.
 
 If npm reports a different integrity value, stop and ship a patch. npm cannot replace an existing
 version. If npm has yet to list a successful publish, rerun the verification job once the package
