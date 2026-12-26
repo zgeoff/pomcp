@@ -43,6 +43,9 @@
         "saxes": "catalog:",
         "zod": "catalog:",
       },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
     },
     "apps/cli": {
       "name": "@pomcp/cli",

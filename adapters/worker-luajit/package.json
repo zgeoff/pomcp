@@ -8,5 +8,8 @@
     "@zgeoff/std": "catalog:",
     "saxes": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:"
   }
 }
