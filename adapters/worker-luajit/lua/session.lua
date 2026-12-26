@@ -27,8 +27,24 @@ end
 local function readBinary(kind, name)
     local size = request(kind, name)
     assert(size > 0)
-    local bytes = assert(io.read(size))
-    assert(#bytes == size)
+    if size <= 64 * 1024 * 1024 then
+        local bytes = assert(io.read(size))
+        assert(#bytes == size)
+        return bytes
+    end
+
+    -- A single read of an Abyss table grows LuaJIT's scratch space to 128 MiB.
+    -- Windows needs another 64 MiB to shrink it while PoB holds the table.
+    local buffer = require("string.buffer").new(size)
+    while #buffer < size do
+        local count = math.min(size - #buffer, 1024 * 1024)
+        local chunk = assert(io.read(count))
+        assert(#chunk == count)
+        buffer:put(chunk)
+    end
+    collectgarbage()
+    local bytes = buffer:get()
+    buffer:free()
     return bytes
 end
 
@@ -37,6 +53,8 @@ local treeCache, cachedBytes = {}, 0
 setmetatable(files, { __index = function(_, path)
     if trees[path] then
         if treeCache[path] then return treeCache[path] end
+        -- A full source search creates temporary lines across every tree version.
+        if collectgarbage("count") > 480 * 1024 then collectgarbage() end
         local text = readBinary(wire.tree, path)
         if cachedBytes + #text <= 32 * 1024 * 1024 then
             treeCache[path] = text
