@@ -1,7 +1,8 @@
 import { lstatSync, readFileSync } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { Refusal } from '@pomcp/session';
 import headless from '../lua/headless.lua' with { type: 'text' };
+import { isInstallationPath } from './is-installation-path.ts';
 import { parseManifest } from './parse-manifest.ts';
 import type { Installation } from './types.ts';
 
@@ -12,7 +13,7 @@ export function readEngine(installation: Installation) {
   const path = installation.path;
   const reason = installation.reason;
 
-  if (!path || !isAbsolute(path) || /^[\\/]{2}/u.test(path)) {
+  if (!path || !isInstallationPath(path, process.platform)) {
     const message = path === undefined ? guidance : `Invalid ${reason} path. ${guidance}`;
 
     return refuse(message);

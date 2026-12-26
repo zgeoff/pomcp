@@ -7,7 +7,20 @@ $installer = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'install.ps1
 
 New-Item -ItemType Directory -Path $env:LOCALAPPDATA | Out-Null
 try {
-    Write-Host "Installing stable with PowerShell $($PSVersionTable.PSVersion)"
+    Write-Host "Installing 0.1.0 with PowerShell $($PSVersionTable.PSVersion)"
+    $fixture = '0.1.0'
+    $archive = "pomcp-v$fixture-win32-x64.zip"
+    $zip = Join-Path $root $archive
+    $hash = '0299cb622aa9e1e8ad470a3ac9f3f55feefa5015792f1870d9cb7ffb4da5dc74'
+    $ProgressPreference = 'SilentlyContinue'
+    Invoke-WebRequest -UseBasicParsing "https://github.com/zgeoff/pomcp/releases/download/%40zgeoff/pomcp%400.1.0/$archive" -OutFile $zip
+    Set-Content -LiteralPath (Join-Path $root 'SHA256SUMS') -Value "$hash  $archive"
+
+    function Invoke-RestMethod { @{ tag_name = "@zgeoff/pomcp@$fixture" } }
+    function Invoke-WebRequest([string]$Uri, [switch]$UseBasicParsing, [string]$OutFile) {
+        Copy-Item -LiteralPath (Join-Path $root (Split-Path $Uri -Leaf)) -Destination $OutFile
+    }
+
     $messages = $installer | Invoke-Expression 3>&1
     $messages | Write-Host
     $executable = Join-Path $directory 'pomcp.exe'
@@ -23,17 +36,13 @@ try {
         throw 'Missing guidance for users of 0.1.0'
     }
 
-    $archive = 'pomcp-v0.2.0-win32-x64.zip'
+    $fixture = '0.2.0'
+    $archive = "pomcp-v$fixture-win32-x64.zip"
     $zip = Join-Path $root $archive
     $built = Get-ChildItem -Path (Join-Path $PSScriptRoot 'dist/artifacts/pomcp-v*-win32-x64.zip')
     Copy-Item -LiteralPath $built.FullName -Destination $zip
     $hash = (Get-FileHash -LiteralPath $zip).Hash
     Set-Content -LiteralPath (Join-Path $root 'SHA256SUMS') -Value "$hash  $archive"
-    function Invoke-RestMethod { @{ tag_name = '@zgeoff/pomcp@0.2.0' } }
-    function Invoke-WebRequest([string]$Uri, [switch]$UseBasicParsing, [string]$OutFile) {
-        Copy-Item -LiteralPath (Join-Path $root (Split-Path $Uri -Leaf)) -Destination $OutFile
-    }
-
     [IO.Directory]::Move($directory, "$directory.previous")
     $installer | Invoke-Expression
     Copy-Item -LiteralPath $directory -Destination "$directory.previous" -Recurse

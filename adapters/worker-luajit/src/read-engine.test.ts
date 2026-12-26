@@ -1,39 +1,14 @@
 import { expect, test } from 'bun:test';
-import { linkSync, mkdirSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { linkSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { readEngine } from './read-engine.ts';
+import { seedInstallation } from './test-utils/seed-installation.ts';
 
 function setupTest() {
   const parent = createTempDir('pomcp-engine-').path;
   const folder = join(parent, 'Portable PoB');
-
-  const names = [
-    'Launch.lua',
-    'Modules/Build.lua',
-    'Classes/Item.lua',
-    'Data/Global.lua',
-    'TreeData/0_5/tree.lua',
-    'lua/dkjson.lua',
-  ];
-
-  const hash = Bun.SHA1.hash('return true\r\n', 'hex');
-
-  const entries = names.map((name) => {
-    const path = join(folder, name);
-
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, 'return true\n');
-
-    return `<File name="${name}" sha1="${hash}"/>`;
-  });
-
   const manifest = join(folder, 'manifest.xml');
-
-  writeFileSync(
-    manifest,
-    `<PoBVersion><Version number="2.3.4"/><Source part="default" url="https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/{branch}/"/>${entries.join('')}</PoBVersion>`,
-  );
 
   return {
     parent,
@@ -45,6 +20,8 @@ function setupTest() {
 
 test('it checks LF sources against the updater’s CRLF hashes', () => {
   const ctx = setupTest();
+
+  seedInstallation(ctx.folder, '2.3.4');
 
   expect(readEngine(ctx.installation)).toStrictEqual({
     kind: 'ready',
@@ -66,6 +43,7 @@ test.each([undefined, '', 'relative', '//server/share'])(
 test('it refuses an incomplete manifest', () => {
   const ctx = setupTest();
 
+  seedInstallation(ctx.folder, '2.3.4');
   writeFileSync(ctx.manifest, '<PoBVersion/>');
 
   expect(readEngine(ctx.installation)).toMatchObject({
@@ -77,6 +55,7 @@ test('it refuses an incomplete manifest', () => {
 test('it identifies a file out of sync with the release', () => {
   const ctx = setupTest();
 
+  seedInstallation(ctx.folder, '2.3.4');
   writeFileSync(join(ctx.folder, 'Data/Global.lua'), 'return false');
 
   expect(readEngine(ctx.installation)).toMatchObject({
@@ -87,6 +66,9 @@ test('it identifies a file out of sync with the release', () => {
 
 test('it refuses a linked source folder even when its contents match', () => {
   const ctx = setupTest();
+
+  seedInstallation(ctx.folder, '2.3.4');
+
   const target = join(ctx.parent, 'outside');
   const data = join(ctx.folder, 'Data');
 
@@ -101,6 +83,9 @@ test('it refuses a linked source folder even when its contents match', () => {
 
 test('it refuses a manifest symlink', () => {
   const ctx = setupTest();
+
+  seedInstallation(ctx.folder, '2.3.4');
+
   const target = join(ctx.parent, 'outside');
 
   renameSync(ctx.manifest, target);
@@ -115,6 +100,7 @@ test('it refuses a manifest symlink', () => {
 test('it refuses a manifest with another hard link', () => {
   const ctx = setupTest();
 
+  seedInstallation(ctx.folder, '2.3.4');
   linkSync(ctx.manifest, join(ctx.parent, 'outside'));
 
   expect(readEngine(ctx.installation)).toMatchObject({

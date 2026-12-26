@@ -26,7 +26,11 @@ esac`,
 
   const executable = join(tempDirectory, 'pomcp');
 
-  await writeFile(executable, '#!/bin/sh\necho "$@"\nexit "$STATUS"\n');
+  await writeFile(
+    executable,
+    '#!/bin/sh\necho "$@"\nif [ "$1" = doctor ]; then exit "$STATUS"; fi\n',
+  );
+
   await chmod(executable, 0o755);
 
   await $`touch pomcp-worker LICENSE THIRD-PARTY.txt`.cwd(tempDirectory);
@@ -112,14 +116,25 @@ export PATH="$HOME/.local/pomcp:$PATH"
 
 test('it warns fresh users when the stable release cannot use installed PoB', async () => {
   const ctx = await setupTest();
+  const result = await ctx.install(1, '0.1.0');
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.stringContaining('doctor --human\nversion --human'),
+    stderr: expect.stringMatching(
+      /calculations will not work.*doctor --setup yourself.*Rerun this installer/su,
+    ),
+  });
+});
+
+test('it accepts a working 0.1.0 installation after an offline check', async () => {
+  const ctx = await setupTest();
   const result = await ctx.install(0, '0.1.0');
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: expect.stringContaining('version --human'),
-    stderr: expect.stringMatching(
-      /calculations will not work.*doctor --setup yourself.*Rerun this installer/su,
-    ),
+    stdout: expect.stringContaining('doctor --human\nInstalled'),
+    stderr: '',
   });
 });
 

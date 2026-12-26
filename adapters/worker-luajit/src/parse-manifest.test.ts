@@ -1,31 +1,14 @@
 import { expect, test } from 'bun:test';
 import { parseManifest } from './parse-manifest.ts';
-
-function setupTest() {
-  const hash = 'a'.repeat(40);
-
-  const names = [
-    'Launch.lua',
-    'Modules/Build.lua',
-    'Classes/Item.lua',
-    'Data/Global.lua',
-    'TreeData/0_5/tree.lua',
-    'lua/dkjson.lua',
-  ];
-
-  const files = names.map((name) => `<File sha1="${hash}" name="${name}"/>`).join('');
-  const xml = `<PoBVersion><Version number="1.2.3"/><Source part="default" url="https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/{branch}/"/>${files}</PoBVersion>`;
-
-  return { xml, names, hash };
-}
+import { buildMockManifest } from './test-utils/build-mock-manifest.ts';
 
 test('it reads the installed version and only manifest Lua paths', () => {
-  const ctx = setupTest();
-  const xml = ctx.xml.replace('</PoBVersion>', '<File name="Assets/icon.png"/></PoBVersion>');
+  const manifest = buildMockManifest();
+  const xml = manifest.xml.replace('</PoBVersion>', '<File name="Assets/icon.png"/></PoBVersion>');
 
   expect(parseManifest(xml)).toStrictEqual({
     version: '1.2.3',
-    files: new Map(ctx.names.map((name) => [name, ctx.hash])),
+    files: new Map(manifest.names.map((name) => [name, manifest.hash])),
   });
 });
 
@@ -45,11 +28,14 @@ test.each([
   'Modules/Build.lua',
   'Data/a/b/c/d/e/f/g/h/i.lua',
 ])('it refuses a manifest that adds an unsafe path %s', (name) => {
-  const ctx = setupTest();
+  const manifest = buildMockManifest();
 
   expect(
     parseManifest(
-      ctx.xml.replace('</PoBVersion>', `<File name="${name}" sha1="${ctx.hash}"/></PoBVersion>`),
+      manifest.xml.replace(
+        '</PoBVersion>',
+        `<File name="${name}" sha1="${manifest.hash}"/></PoBVersion>`,
+      ),
     ),
   ).toBeNull();
 });
@@ -64,7 +50,7 @@ test.each([
   ['</PoBVersion>', ''],
   ['sha1=', 'invalid='],
 ])('it rejects an invalid installation manifest with %s changed to %s', (before, after) => {
-  const ctx = setupTest();
+  const manifest = buildMockManifest();
 
-  expect(parseManifest(ctx.xml.replace(before, after))).toBeNull();
+  expect(parseManifest(manifest.xml.replace(before, after))).toBeNull();
 });
