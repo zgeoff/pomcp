@@ -13,6 +13,45 @@ test('it reads the installed version and only manifest Lua paths', () => {
   });
 });
 
+test('it keeps the short commit in an installed PoE1 beta version', () => {
+  const manifest = buildMockManifest('2.3.4-abc123def', 'PoE1');
+  const xml = manifest.xml.replace('<Version ', '<Version branch="beta" platform="win32" ');
+
+  expect(parseManifest(xml)).toStrictEqual({
+    game: 'PoE1',
+    version: '2.3.4-abc123def',
+    files: new Map(manifest.names.map((name) => [name, manifest.hash])),
+  });
+});
+
+test.each([
+  '1.2.3-123abcd',
+  '1.2.3-abc123def4567',
+  '1.2.3-0123456789abcdef0123456789abcdef01234567',
+])('it reads the upstream beta version %s without installer attributes', (version) => {
+  const manifest = buildMockManifest(version);
+
+  expect(parseManifest(manifest.xml)).toStrictEqual({
+    game: 'PoE2',
+    version,
+    files: new Map(manifest.names.map((name) => [name, manifest.hash])),
+  });
+});
+
+test.each([
+  '1.2-abc123def',
+  '1.2.3-beta',
+  '1.2.3-abc123',
+  '1.2.3-0123456789abcdef0123456789abcdef012345678',
+  '1.2.3-ABC123DEF',
+  '1.2.3-abc123deg',
+  '1.2.3-abc123def-extra',
+])('it rejects a malformed beta version %s', (version) => {
+  const manifest = buildMockManifest(version, 'PoE1');
+
+  expect(parseManifest(manifest.xml)).toBeNull();
+});
+
 test.each([
   '../Launch.lua',
   'Modules/../Launch.lua',

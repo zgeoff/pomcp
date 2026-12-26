@@ -79,7 +79,7 @@ export function parseManifest(text: string) {
     game === undefined ||
     (game === 'PoE2' && files.has(foulborn)) ||
     version === undefined ||
-    !/^\d+\.\d+\.\d+$/u.test(version) ||
+    !/^\d+\.\d+\.\d+(?:-[a-f0-9]{7,40})?$/u.test(version) ||
     files.size > 4096 ||
     !files.has('Launch.lua') ||
     !files.has('lua/dkjson.lua') ||

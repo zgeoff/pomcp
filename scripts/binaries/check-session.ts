@@ -247,20 +247,22 @@ export async function checkSession(
       source.subarray(source.indexOf(10) + 1),
     ]);
 
+    const beta = '0.29.0-abc123def';
+
     const current = previous
-      .replace(`number="${version}"`, 'number="0.29.0"')
+      .replace(`number="${version}"`, `number="${beta}"`)
       .replace(Bun.SHA1.hash(source, 'hex'), Bun.SHA1.hash(updated, 'hex'));
 
     await writeFile(launch, updated);
     await writeFile(manifest, current);
 
-    version = '0.29.0';
+    version = beta;
 
-    await check('return life,build,pob.version()', 'nil\tnil\t0.29.0');
+    await check('return life,build,pob.version()', `nil\tnil\t${beta}`);
     await check('return read("Launch.lua",1,1):match("Updated")', 'Updated');
     await writeFile(launch, source);
     await writeFile(manifest, previous);
-    await check('return pob.version(),read("Launch.lua",1,1):match("Updated")', '0.29.0\tUpdated');
+    await check('return pob.version(),read("Launch.lua",1,1):match("Updated")', `${beta}\tUpdated`);
     await refused('while true do end', /Time limit/u);
 
     version = release.version;
