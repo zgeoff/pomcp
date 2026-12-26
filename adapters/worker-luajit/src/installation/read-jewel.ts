@@ -33,13 +33,13 @@ export function readJewel(folder: string, files: ReadonlyMap<string, string | nu
 
       const hash = files.get(path);
 
-      if (!hash) {
+      if (hash === null || hash === undefined) {
         return null;
       }
 
       const bytes = readSource(folder, path, remaining);
 
-      if (!bytes?.length || Bun.SHA1.hash(bytes, 'hex') !== hash) {
+      if (bytes === null || bytes.length === 0 || Bun.SHA1.hash(bytes, 'hex') !== hash) {
         return null;
       }
 
