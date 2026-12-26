@@ -23,7 +23,7 @@ const worker = createWorker({
 const received = new Set<string>();
 
 await checkWorker(worker, (message) => {
-  const golden = frames.find((frame) => frame.kind === message.kind);
+  const golden = frames.worker.find((frame) => frame.kind === message.kind);
 
   received.add(message.kind);
 
@@ -49,7 +49,7 @@ await checkWorker(worker, (message) => {
   return Promise.resolve({ value: xml });
 });
 
-for (const frame of frames) {
+for (const frame of frames.worker) {
   if (frame.kind !== 'result' && frame.kind !== 'error') {
     assert.ok(received.has(frame.kind));
   }

@@ -3,6 +3,7 @@ import type { Clock } from '@zgeoff/std';
 import engine from '../lua/engine.lua' with { type: 'text' };
 import reflection from '../lua/reflection.lua' with { type: 'text' };
 import session from '../lua/session.lua' with { type: 'text' };
+import { encodeHostFrame } from './encode-host-frame.ts';
 import { message } from './message.ts';
 import { protocol } from './protocol.ts';
 import { readEngine } from './read-engine.ts';
@@ -112,7 +113,7 @@ export function createWorker(options: Options): Worker {
 }
 
 function start(options: Options) {
-  const child = options.spawn([options.executable], {
+  const child = options.spawn([options.executable, String(process.pid)], {
     env: {},
     stdin: 'pipe',
     stdout: 'pipe',
@@ -128,7 +129,7 @@ async function run(
   build: string | undefined,
   respond: (request: Request, signal: AbortSignal) => Promise<Answer>,
 ): Promise<Result> {
-  await worker.child.stdin.write(`${JSON.stringify({ version: protocol.version, code, build })}\n`);
+  await worker.child.stdin.write(`${encodeHostFrame({ code, build })}\n`);
 
   for (let count = 0; count < 128; count++) {
     await worker.child.stdin.flush();
@@ -153,9 +154,7 @@ async function run(
 
     signal.throwIfAborted();
 
-    await worker.child.stdin.write(
-      `${JSON.stringify({ version: protocol.version, ...response })}\n`,
-    );
+    await worker.child.stdin.write(`${encodeHostFrame(response)}\n`);
   }
 
   throw new Error('Too many file requests.');

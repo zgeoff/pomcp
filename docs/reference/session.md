@@ -58,10 +58,11 @@ disabled and a 640 MiB process limit. Language-level isolation cannot contain a 
 defect or a local process racing filesystem checks. Use trusted local folders without symlinks or
 junctions.
 
-The worker accepts one call at a time. Each call has 15 seconds and up to 127 file requests. XML and
-output each have a 2 MiB limit. Return selected fields from cyclic or large objects. A timeout or
-worker exit clears memory. After a Lua error, earlier mutations can persist. Call `pomcp_reset` with
-`{}` to discard the session, then reopen the build.
+The worker accepts one call at a time. Each call has 15 seconds and up to 127 file requests. A slow
+local file operation can delay the timeout response. XML and output each have a 2 MiB limit. Return
+selected fields from cyclic or large objects. A timeout or worker exit clears memory. After a Lua
+error, earlier mutations can persist. Call `pomcp_reset` with `{}` to discard the session, then
+reopen the build.
 
 Headless calculations omit rendering and online functions. This version has no account, trade,
 pricing or PoE1 support. Only setup needs a download. Check the calculation in PoB if you use a

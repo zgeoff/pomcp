@@ -8,14 +8,26 @@
 #include <fcntl.h>
 #include <io.h>
 #else
+#include <signal.h>
+#include <sys/prctl.h>
 #include <sys/resource.h>
+#include <unistd.h>
 #endif
 
 extern int luaopen_utf8(lua_State *);
 #define MEMORY_LIMIT (640UL * 1024 * 1024)
 
-static int restrict_process(void) {
 #ifdef _WIN32
+static VOID CALLBACK parent_exited(PVOID context, BOOLEAN timed_out) {
+    TerminateProcess(GetCurrentProcess(), 1);
+}
+#endif
+
+static int restrict_process(unsigned long parent) {
+#ifdef _WIN32
+    HANDLE owner = OpenProcess(SYNCHRONIZE, FALSE, parent);
+    HANDLE wait;
+    if (!owner || !RegisterWaitForSingleObject(&wait, owner, parent_exited, NULL, INFINITE, WT_EXECUTEONLYONCE)) return 0;
     HANDLE job = CreateJobObjectW(NULL, NULL);
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {0};
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY;
@@ -25,12 +37,13 @@ static int restrict_process(void) {
         && _setmode(_fileno(stdin), _O_BINARY) != -1 && _setmode(_fileno(stdout), _O_BINARY) != -1;
 #else
     struct rlimit limit = {MEMORY_LIMIT, MEMORY_LIMIT};
-    return setrlimit(RLIMIT_AS, &limit) == 0;
+    return prctl(PR_SET_PDEATHSIG, SIGKILL) == 0 && (unsigned long)getppid() == parent
+        && setrlimit(RLIMIT_AS, &limit) == 0;
 #endif
 }
 
-int main(void) {
-    if (!restrict_process()) return 1;
+int main(int argc, char **argv) {
+    if (argc != 2 || !restrict_process(strtoul(argv[1], NULL, 10))) return 1;
     lua_State *state = luaL_newstate();
     if (!state) return 1;
     luaL_openlibs(state);

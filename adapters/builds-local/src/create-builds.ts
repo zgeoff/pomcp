@@ -7,6 +7,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  rmdirSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -39,16 +40,14 @@ export function createBuilds(directory: string): Builds {
 
       const valid: string[] = [];
 
-      for (const [index, name] of names.entries()) {
+      for (const name of names) {
         signal?.throwIfAborted();
 
         if (read(name).kind === 'saved') {
           valid.push(name);
         }
 
-        if (index % 32 === 0) {
-          await yieldToLoop();
-        }
+        await yieldToLoop();
       }
 
       const nested = new Set(
@@ -183,7 +182,12 @@ export function createBuilds(directory: string): Builds {
 
           return path;
         } finally {
-          rmSync(temporary, { recursive: true, force: true });
+          try {
+            rmSync(staged, { force: true });
+            rmdirSync(temporary);
+          } catch {
+            // A cleanup failure cannot undo a completed link or change its outcome.
+          }
         }
       } catch {
         return refuse(

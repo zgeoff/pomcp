@@ -4,6 +4,9 @@ export function escapeControls(text: string) {
       ? character
       : JSON.stringify(character)
           .slice(1, -1)
-          .replaceAll(/\p{Cc}/gu, '�'),
+          .replaceAll(
+            /\p{Cc}/gu,
+            (control) => `\\u${(control.codePointAt(0) ?? 0).toString(16).padStart(4, '0')}`,
+          ),
   );
 }

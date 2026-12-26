@@ -1,12 +1,74 @@
-[
-  { "version": 1, "kind": "builds" },
-  { "version": 1, "kind": "changed" },
-  { "version": 1, "kind": "reload" },
-  { "version": 1, "kind": "detach" },
-  { "version": 1, "kind": "capture" },
-  { "version": 1, "kind": "open", "name": "Sample" },
-  { "version": 1, "kind": "load", "text": "XML" },
-  { "version": 1, "kind": "propose", "generation": 1, "name": "Ring", "text": "XML" },
-  { "version": 1, "kind": "result", "output": "42" },
-  { "version": 1, "kind": "error", "error": "stop" }
-]
+{
+  "worker": [
+    {
+      "version": 1,
+      "kind": "builds"
+    },
+    {
+      "version": 1,
+      "kind": "changed"
+    },
+    {
+      "version": 1,
+      "kind": "reload"
+    },
+    {
+      "version": 1,
+      "kind": "detach"
+    },
+    {
+      "version": 1,
+      "kind": "capture"
+    },
+    {
+      "version": 1,
+      "kind": "open",
+      "name": "Sample"
+    },
+    {
+      "version": 1,
+      "kind": "load",
+      "text": "XML"
+    },
+    {
+      "version": 1,
+      "kind": "propose",
+      "generation": 1,
+      "name": "Ring",
+      "text": "XML"
+    },
+    {
+      "version": 1,
+      "kind": "result",
+      "output": "42"
+    },
+    {
+      "version": 1,
+      "kind": "error",
+      "error": "stop"
+    }
+  ],
+  "host": [
+    {
+      "version": 1,
+      "code": "return 42",
+      "build": "Sample"
+    },
+    {
+      "version": 1,
+      "code": "return life"
+    },
+    {
+      "version": 1,
+      "value": false
+    },
+    {
+      "version": 1,
+      "value": ["Sample"]
+    },
+    {
+      "version": 1,
+      "error": "stop"
+    }
+  ]
+}
