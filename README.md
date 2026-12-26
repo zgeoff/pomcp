@@ -12,41 +12,69 @@
   </p>
 </div>
 
-**pomcp** (Path of MCP) lets your agent test changes to a saved Path of Building PoE2 character on
-your PC.
+**pomcp** lets your agent try gear and passive changes on a saved Path of Building (PoE2) character.
+
+> Try Dawn Spiral in place of my Ruby Ring. Am I still fire capped? Save the swap.
+
+On a level 72 Ranger in PoB 0.28.0, Life rose **894 → 974** but Fire Resistance fell **75% → 45%**.
+Your agent saves a separate proposal with notes. In PoB, open **Compare > Import > Import from
+Folder** and select `pomcp/Ranger/Dawn Spiral.xml`.
+
+Your original stays intact. pomcp can't see unsaved edits, your account or live trade prices.
 
 ## Install
 
-Extract the Windows x64 ZIP or Linux x64 tarball. Keep both executables together and put their
-folder on your PATH. Run setup once with internet access to download and verify the PoB source.
+Both installers verify the archive and run `pomcp doctor --setup`. The first run downloads about
+[481 MiB of PoB source](./docs/reference/session.md#setup-and-discovery).
+
+```powershell
+# Windows x64 (PowerShell 5.1 or later)
+Invoke-RestMethod -UseBasicParsing https://raw.githubusercontent.com/zgeoff/pomcp/main/install.ps1 | Invoke-Expression
+```
 
 ```sh
-pomcp doctor --setup
+# Linux x64
+curl -fsSL https://raw.githubusercontent.com/zgeoff/pomcp/main/install.sh | sh
 ```
+
+Run the PATH command the installer prints for your current shell. Rerun the installer to update.
+
+Or use `npm install -g @zgeoff/pomcp` (Node.js 22+) or extract the
+[release archive](https://github.com/zgeoff/pomcp/releases/latest) and add its folder to PATH. Run
+`pomcp doctor --setup` after either.
 
 ## Usage
 
-Save a character in PoB, find its name and check its Life.
+Save in PoB. Check the version and folder, then use your build name in place of `Ranger`.
 
 ```sh
-pomcp builds
-pomcp run --build Ranger --code "return pob.recalculate().Life"
+pomcp doctor --human
+pomcp builds --human
+pomcp run --build Ranger --code "return pob.recalculate().Life" --human
 ```
 
-Set your MCP client's command to `pomcp` and its arguments to `["mcp"]`.
+Expect your maximum Life. [Can't find your build?](./docs/reference/session.md#setup-and-discovery)
+
+## Configure a trusted MCP client
+
+Your client can send builds and notes to its model provider. Use this entry for `mcpServers`.
+
+```json
+{ "mcpServers": { "pomcp": { "command": "pomcp", "args": ["mcp"] } } }
+```
+
+If the client can't find `pomcp`, use the printed path as `command`. Use `/` in Windows paths.
 
 ## Features
 
-- **[Compare a ring](./docs/guides/compare.md)**. Preview an item and save a named variant with
-  notes. Open it in PoB through **Compare > Import > Import from Folder**.
-- **[Explore PoB](./docs/reference/session.md)**. Inspect live Lua objects and read the engine's
-  source and tests between experiments.
+> On my Ranger, how much damage do I lose when the boss isn't shocked?
 
-## Configuration
+Compare the same skill with shock on and off. Plan around the lower DPS for long fights.
 
-Use `--dir` to select a local Builds folder. Read [session limits](./docs/reference/session.md)
-before giving an agent access to your builds.
+> I've got three passive points. Which nearby nodes give me the most Life without a respec?
+
+Ask for the path including travel nodes. Save the result as `Three Points` and compare it in PoB.
 
 ## Documentation
 
-See the [guides and reference](./docs/README.md).
+See the [guides](./docs/README.md) and [Lua helpers](./docs/reference/session.md).
