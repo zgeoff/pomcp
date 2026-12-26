@@ -19,14 +19,12 @@ export function createCLIConfig(serve: (directory?: string) => Promise<string | 
       },
       'pomcp.version': {
         command: ['version'],
-        human: (result) => `pomcp ${result.version} (PoB ${result.revision})`,
+        human: (result) => `pomcp ${result.version}`,
       },
       'pomcp.doctor': {
         command: ['doctor'],
         human: (result) =>
-          `PoB ${result.pob}\n${result.directory} (${result.builds ?? 'unavailable'})\n${
-            result.cache
-          }`,
+          `PoB ${result.pob} from ${result.source} (${result.reason})\nBuilds in ${result.directory} (${result.builds ?? 'unavailable'})`,
       },
     },
     extra: {

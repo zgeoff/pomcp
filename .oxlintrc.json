@@ -43,14 +43,14 @@
           {
             "name": "XML parsing",
             "modules": ["saxes"],
-            "allow": ["builds"],
-            "reason": "Only the local builds adapter reads player XML."
+            "allow": ["builds", "worker"],
+            "reason": "Only local builds and worker adapters parse XML from disk."
           },
           {
             "name": "ZIP extraction",
             "modules": ["fflate"],
-            "allow": ["worker", "scripts"],
-            "reason": "Only setup and build steps read source archives."
+            "allow": ["scripts"],
+            "reason": "Only build steps read source archives."
           }
         ]
       }

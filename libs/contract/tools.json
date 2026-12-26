@@ -2,7 +2,7 @@
   {
     "meta": {
       "name": "pomcp_execute",
-      "description": "Run Lua in your local PoE2 session. Start with return help() or return pob.builds(), then pob.open(\"name\"). Globals persist until reset. Only pob.propose creates a comparison XML. Return a small result or use inspect()."
+      "description": "Run Lua in your local PoE2 session and return the output and installed PoB version. Start with return help() or return pob.builds(), then pob.open(\"name\"). Globals persist until reset. Only pob.propose creates a comparison XML. Return a small result or use inspect()."
     },
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -21,15 +21,23 @@
     "output": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "properties": { "output": { "type": "string" } },
-      "required": ["output"],
+      "properties": {
+        "output": {
+          "type": "string"
+        },
+        "pob": {
+          "type": "string",
+          "description": "PoB version used for this result."
+        }
+      },
+      "required": ["output", "pob"],
       "additionalProperties": false
     }
   },
   {
     "meta": {
       "name": "pomcp_reset",
-      "description": "Discard the Lua session and its experiments. Use this to start fresh after an error. Saved files and proposals stay on disk."
+      "description": "Discard the Lua session and its experiments. Use this after a PoB update to load the installed version on your next call. Saved files and proposals stay on disk."
     },
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -40,7 +48,12 @@
     "output": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "properties": { "reset": { "type": "boolean", "const": true } },
+      "properties": {
+        "reset": {
+          "type": "boolean",
+          "const": true
+        }
+      },
       "required": ["reset"],
       "additionalProperties": false
     }

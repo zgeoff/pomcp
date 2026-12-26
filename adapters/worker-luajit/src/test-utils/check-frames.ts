@@ -1,20 +1,18 @@
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
 import { checkWorker } from '@pomcp/session/test-utils/check-worker';
 import { systemClock } from '@zgeoff/std';
-import { revision } from '../constants.ts';
 import { createWorker } from '../create-worker.ts';
 import frames from '../frames.json';
 
-const [executable, cache, original] = process.argv.slice(2);
+const [executable, folder, original] = process.argv.slice(2);
 
-assert.ok(executable !== undefined && cache !== undefined && original !== undefined);
+assert.ok(executable !== undefined && folder !== undefined && original !== undefined);
 
 const xml = await Bun.file(original).text();
 
 const worker = createWorker({
   executable,
-  cache: join(cache, revision),
+  installation: { path: folder, reason: 'POMCP_POB_DIR' },
   clock: systemClock,
   spawn: Bun.spawn,
   timeoutMs: 15_000,

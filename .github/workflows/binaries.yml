@@ -17,18 +17,6 @@ on:
 permissions:
   contents: read
 jobs:
-  installer:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: windows-2025
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Test the stable installer in Windows PowerShell
-        shell: powershell
-        run: ./install.test.ps1
-
   wrapper:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -81,8 +69,17 @@ jobs:
           path: dist/artifacts
       - name: Compile and pack
         run: bun run build --native-only
+      - name: Download the portable PoB2 test fixture
+        shell: bash
+        run:
+          curl -fsSL --retry 3 -o dist/portable.zip
+          https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/download/v0.28.0/PathOfBuildingCommunity-PoE2-Portable.zip
       - name: Verify installed tarballs and extracted archive
         run: bun run --silent ci:artifacts
+      - name: Test the previous release and the branch installer in Windows PowerShell
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        shell: powershell
+        run: ./install.test.ps1
       - name: Keep tested packages and archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

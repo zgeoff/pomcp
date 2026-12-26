@@ -43,6 +43,7 @@
           "type": "string"
         },
         {
+          "description": "Compatibility alias for the same offline check.",
           "field": "setup",
           "flag": "setup",
           "fromFile": false,
@@ -50,16 +51,6 @@
           "repeated": false,
           "required": false,
           "type": "boolean"
-        },
-        {
-          "description": "Pinned GitHub ZIP to use with --setup.",
-          "field": "archive",
-          "flag": "archive",
-          "fromFile": false,
-          "positional": false,
-          "repeated": false,
-          "required": false,
-          "type": "string"
         }
       ],
       "output": {
@@ -69,21 +60,24 @@
           "builds": {
             "type": ["number", "null"]
           },
-          "cache": {
-            "type": "string"
-          },
           "directory": {
             "type": "string"
           },
           "pob": {
             "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
           }
         },
-        "required": ["pob", "directory", "builds", "cache"],
+        "required": ["pob", "directory", "builds", "source", "reason"],
         "type": "object"
       },
       "path": "pomcp.doctor",
-      "usage": "pomcp doctor [--dir <string>] [--setup | --no-setup] [--archive <string>]"
+      "usage": "pomcp doctor [--dir <string>] [--setup | --no-setup]"
     },
     "mcp": {
       "usage": "pomcp mcp [--dir <string>]"
@@ -137,9 +131,13 @@
         "properties": {
           "output": {
             "type": "string"
+          },
+          "pob": {
+            "description": "PoB version used for this result.",
+            "type": "string"
           }
         },
-        "required": ["output"],
+        "required": ["output", "pob"],
         "type": "object"
       },
       "path": "pomcp.run",
@@ -151,14 +149,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
-          "revision": {
-            "type": "string"
-          },
           "version": {
             "type": "string"
           }
         },
-        "required": ["version", "revision"],
+        "required": ["version"],
         "type": "object"
       },
       "path": "pomcp.version",

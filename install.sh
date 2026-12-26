@@ -78,7 +78,13 @@
 	tar --no-same-owner -xzf "$tmp/$archive" -C "$tmp/bin" "$@" ||
 		fail "cannot extract $archive. Check free space and retry."
 	(cd "$tmp/bin" && sha256sum "$@") >"$tmp/bin/.pomcp-install"
-	"$tmp/bin/pomcp" doctor --setup --human </dev/null || fail "setup failed. Fix the error above and rerun the installer."
+	if ! "$tmp/bin/pomcp" doctor --human </dev/null; then
+		[ "$version" = 0.1.0 ] || fail "doctor failed. Fix the error above and rerun the installer."
+		"$tmp/bin/pomcp" version --human </dev/null || fail "cannot run pomcp"
+		printf '%s\n' 'pomcp 0.1.0 cannot use installed PoB2. On a fresh install, calculations will not work.' \
+			'For 0.1.0 only, run pomcp doctor --setup yourself if you want to download PoB sources.' \
+			'Rerun this installer when a newer release is available, then run pomcp doctor.' >&2
+	fi
 
 	if [ -e "$dir" ] || [ -L "$dir" ]; then
 		[ ! -L "$dir" ] && [ -f "$dir/.pomcp-install" ] || fail "move $dir aside before installing"

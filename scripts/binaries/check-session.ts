@@ -19,6 +19,7 @@ export async function checkSession(
 
   const reader = child.stdout.getReader();
   let id = 0;
+  let version = '0.28.0';
 
   const request = async (method: string, params: unknown) => {
     id++;
@@ -70,6 +71,9 @@ export async function checkSession(
         typeof content.output === 'string',
     );
 
+    assert.ok('pob' in content);
+    assert.equal(content.pob, version);
+
     return content.output;
   };
 
@@ -117,8 +121,8 @@ export async function checkSession(
     );
 
     await check(
-      'return source(build.SaveDB):match("src/Modules/Build.lua"), examples("GetMiscCalculator"):sub(1,5)',
-      'src/Modules/Build.lua\tspec/',
+      'return source(build.SaveDB):match("src/Modules/Build.lua"), search("GetMiscCalculator"):match("src/"), inspect(build.SaveDB):match("Build.lua")',
+      'src/Modules/Build.lua\tsrc/\tBuild.lua',
     );
 
     await check(
@@ -126,6 +130,12 @@ export async function checkSession(
       Array.from({ length: 15 }).fill('nil').join('\t'),
     );
 
+    await check(
+      'return examples("GetMiscCalculator")',
+      'Upstream tests are unavailable in installed PoB. Use search(pattern).',
+    );
+
+    await refused('return read("Builds/Sample.xml")', /unknown source/u);
     await refused('return read("../Settings.xml")', /unknown source/u);
     await refused('error("oops")', /oops/u);
     await refused('pob.load(string.rep("x",2097153))', /2 MiB/u);
@@ -177,9 +187,35 @@ export async function checkSession(
 
     await check(`pob.load("${share}");return life()`, '102');
     await refused('pob.propose("Detached","notes")', /saved build/u);
+
+    const installation = environment['POMCP_POB_DIR'];
+
+    assert.ok(installation !== undefined);
+
+    const manifest = join(installation, 'manifest.xml');
+
+    const previous = await readFile(manifest, 'utf8');
+
+    const launch = join(installation, 'Launch.lua');
+
+    const source = await readFile(launch);
+
+    await writeFile(launch, 'partial update');
+    await check('return pob.version(),life()', '0.28.0\t102');
     await request('tools/call', { name: 'pomcp_reset', arguments: {} });
-    await check('return life,build', 'nil\tnil');
+    await refused('return pob.version()', /Cannot verify Launch.lua/u);
+    await writeFile(launch, source);
+    await writeFile(manifest, previous.replace('number="0.28.0"', 'number="0.29.0"'));
+
+    version = '0.29.0';
+
+    await check('return life,build,pob.version()', 'nil\tnil\t0.29.0');
+    await writeFile(manifest, previous);
+    await check('return pob.version()', '0.29.0');
     await refused('while true do end', /Time limit/u);
+
+    version = '0.28.0';
+
     await check('return pob.version()', '0.28.0');
 
     await refused(

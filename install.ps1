@@ -77,8 +77,16 @@
             throw "Expected four files in $archive. Check the release on GitHub."
         }
         Set-Content -LiteralPath (Join-Path $stage '.pomcp-install') -Value (Get-InstallHashes $stage)
-        & (Join-Path $stage 'pomcp.exe') doctor --setup --human
-        if ($LASTEXITCODE -ne 0) { throw 'Setup failed. Fix the error above and rerun the installer.' }
+        $PSNativeCommandUseErrorActionPreference = $false
+        & (Join-Path $stage 'pomcp.exe') doctor --human
+        if ($LASTEXITCODE -ne 0) {
+            if ($version -ne '0.1.0') { throw 'Doctor failed. Fix the error above and rerun the installer.' }
+            & (Join-Path $stage 'pomcp.exe') version --human
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot run pomcp.' }
+            Write-Warning 'pomcp 0.1.0 cannot use installed PoB2. On a fresh install, calculations will not work.'
+            Write-Warning 'For 0.1.0 only, run pomcp doctor --setup yourself if you want to download PoB sources.'
+            Write-Warning 'Rerun this installer when a newer release is available, then run pomcp doctor.'
+        }
 
         if (Test-Path -LiteralPath $directory) {
             $current = Get-Item -LiteralPath $directory -Force

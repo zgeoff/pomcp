@@ -6,15 +6,29 @@ Review changes in stock PoB before using them.
 
 ## Setup and discovery
 
-`pomcp doctor --setup` downloads the
-[pinned PoB 0.28.0 ZIP](https://codeload.github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/zip/e149e23ace8f0af29a50b385d0703c28b3b74701)
-from GitHub (about 481 MiB). For offline setup add `--archive path/to/pob.zip`. Bun checks SHA-256
-before extraction and checks the source bundle again at worker startup. The bundle includes upstream
-Lua, tests, manifest and licence. The distribution omits game assets and PoB itself.
+On Windows, pomcp looks in `%APPDATA%\Path of Building Community (PoE2)`. For a portable copy, a
+custom installation, Wine or Linux, set `POMCP_POB_DIR` to the absolute local path of the folder
+containing `manifest.xml` and `Launch.lua`. Set `POMCP_POB_DIR` in your MCP client's environment
+too.
 
-The default cache is `~/.cache/pomcp`. Set `POMCP_CACHE` to choose another folder. If verification
-fails, move the damaged cache aside and rerun setup. Keep both binaries and the cache in trusted
-locations.
+```powershell
+$env:POMCP_POB_DIR = 'D:\Tools\PoB2'
+```
+
+```sh
+export POMCP_POB_DIR="$HOME/PoB2"
+```
+
+Run `pomcp doctor --human` to see the installation path, how pomcp selected it and the PoB version.
+An invalid `POMCP_POB_DIR` stops the check.
+
+Choose a PoB installation you trust because the worker runs its Lua code and reads its data. The
+manifest check detects incomplete updates. pomcp ships MIT-licensed headless support without game
+data or images.
+
+Each `pomcp run` loads the PoB files again. An MCP worker keeps the files it loaded until it stops.
+After a PoB update, call `pomcp_reset` and reopen your build. The JSON results of `pomcp run` and
+`pomcp_execute` include the PoB version in `pob`.
 
 By default pomcp looks for `Documents/Path of Building (PoE2)/Settings.xml` under your home, then
 under OneDrive. It reads `Misc.buildPath` or uses the adjacent `Builds` folder. For portable
@@ -27,17 +41,18 @@ installs, Wine or a redirected Documents folder, pass `--dir` followed by the lo
 Globals and functions persist in one server. A CLI run starts fresh. Commands emit JSON by default.
 Add `--human` for plain text.
 
-| Call                                  | Result                                                                         |
-| ------------------------------------- | ------------------------------------------------------------------------------ |
-| `help()`, `pob.version()`             | Quick reference and PoB version                                                |
-| `pob.builds()`, `pob.open(name)`      | List saved names, then open one as `build`                                     |
-| `pob.new()`, `pob.load(text)`         | Start fresh or load XML or a compressed share code without a file association  |
-| `pob.changed()`, `pob.reload()`       | Check the saved original for changes or discard edits and reread it            |
-| `pob.recalculate()`, `pob.export()`   | Recompute the main output or return PoE2 XML                                   |
-| `pob.propose(name, notes)`            | Append notes to a variant under `Builds/pomcp/<original>/` and return its path |
-| `inspect(value)`, `source(fn)`        | Show fields or a function's definition with preceding annotations              |
-| `examples(symbol)`, `search(pattern)` | Find literals in upstream tests or Lua patterns in source, up to 24 matches    |
-| `read(path, start, stop)`             | Read up to 80 numbered lines from the verified bundle                          |
+| Call                                | Result                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------ |
+| `help()`, `pob.version()`           | Quick reference and PoB version                                                |
+| `pob.builds()`, `pob.open(name)`    | List saved names, then open one as `build`                                     |
+| `pob.new()`, `pob.load(text)`       | Start fresh or load XML or a compressed share code without a file association  |
+| `pob.changed()`, `pob.reload()`     | Check the saved original for changes or discard edits and reread it            |
+| `pob.recalculate()`, `pob.export()` | Recompute the main output or return PoE2 XML                                   |
+| `pob.propose(name, notes)`          | Append notes to a variant under `Builds/pomcp/<original>/` and return its path |
+| `inspect(value)`, `source(fn)`      | Show fields or a function's definition with preceding annotations              |
+| `search(pattern)`                   | Find up to 24 matches for a Lua pattern in the loaded source                   |
+| `examples(symbol)`                  | Explain that installed PoB omits upstream tests and suggest `search`           |
+| `read(path, start, stop)`           | Read up to 80 numbered lines from the source the worker loaded                 |
 
 Use a distinct file name for each proposal. Originals with the same base name share a proposal
 folder. Before saving a proposal, Bun checks the current XML against the copy you opened. Bun
@@ -65,5 +80,4 @@ error, earlier mutations can persist. Call `pomcp_reset` with `{}` to discard th
 reopen the build.
 
 Headless calculations omit rendering and online functions. This version has no account, trade,
-pricing or PoE1 support. Only setup needs a download. Check the calculation in PoB if you use a
-different engine version.
+pricing or PoE1 support.

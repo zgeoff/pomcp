@@ -34,18 +34,16 @@ table.sort(paths, function(left, right)
     return priority(left) < priority(right)
 end)
 
-local function search(pattern, tests)
+local function search(pattern)
     assert(type(pattern) == "string" and #pattern <= 120, "use a short Lua pattern")
     local hits = {}
     for _, path in ipairs(paths) do
-        if not tests or path:match("^spec/") then
-            local number = 0
-            for line in files[path]:gmatch("([^\n]*)\n?") do
-                number = number + 1
-                if line:find(pattern, 1, tests) then
-                    hits[#hits+1] = path..":"..number.." "..line:sub(1,240)
-                    if #hits == 24 then return table.concat(hits, "\n") end
-                end
+        local number = 0
+        for line in files[path]:gmatch("([^\n]*)\n?") do
+            number = number + 1
+            if line:find(pattern) then
+                hits[#hits+1] = path..":"..number.." "..line:sub(1,240)
+                if #hits == 24 then return table.concat(hits, "\n") end
             end
         end
     end
@@ -72,12 +70,12 @@ local function inspect(value)
 end
 
 agent.read, agent.source, agent.inspect = read, source, inspect
-function agent.examples(symbol) return search(symbol, true) end
-function agent.search(pattern) return search(pattern, false) end
+function agent.examples() return "Upstream tests are unavailable in installed PoB. Use search(pattern)." end
+agent.search = search
 function agent.help()
     return [[Start with return pob.builds(), then pob.open("name"). Globals persist. Return values or print.
 Use build, data, new("Item"):Item(raw), pob.recalculate(), inspect(build.calcsTab), source(build.SaveDB).
-Find real Lua with examples("GetMiscCalculator"), search("pattern"), read("src/Modules/Build.lua",1,40).
+Installed PoB omits test examples. Use search("GetMiscCalculator"), read("src/Modules/Build.lua",1,40).
 pob.changed() checks the saved original. pob.reload() discards experiments. pob.propose("variant","notes") creates a comparison XML.
 pob.new() and pob.load(codeOrXML) detach from disk. pob.export() returns XML. pob.version() reports PoB.]]
 end
