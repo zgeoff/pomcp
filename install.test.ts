@@ -18,7 +18,7 @@ async function setupTest() {
     script: `#!/bin/sh
 case "$2" in
   -o) printf '%s' "${releases}/tag/%40zgeoff%2Fpomcp%40$VERSION" ;;
-  "${url}$VERSION/SHA256SUMS") sed "s/0.2.0/$VERSION/" SHA256SUMS >"$4" ;;
+  "${url}$VERSION/SHA256SUMS") sed -E "s/^(.{64})  pomcp-v0[.]2[.]0-/\\1  pomcp-v$VERSION-/" SHA256SUMS >"$4" ;;
   "${url}$VERSION/pomcp-v$VERSION-linux-x64.tar.gz") cp '${archive}' "$4" ;;
   *) exit 22 ;;
 esac`,
@@ -79,6 +79,7 @@ esac`,
   return {
     install,
     pack,
+    url,
     stubDirectory,
     tempDirectory,
     local,
@@ -190,6 +191,31 @@ test('it rejects a malformed duplicate checksum before the shell reads the diges
     stderr: expect.stringContaining('expected one entry'),
   });
 });
+
+test.each(['0a2b0', 'pomcp-v0.2.0-'])(
+  '#curl changes only the archive version when the digest starts with %s',
+  async (prefix) => {
+    const ctx = await setupTest();
+
+    const hash = prefix.padEnd(64, 'f');
+
+    await writeFile(ctx.sums, `${hash}  pomcp-v0.2.0-linux-x64.tar.gz\n`);
+
+    const result = await runBashScript({
+      ...ctx,
+      script: '-c',
+      args: ['curl -fsSL "$URL" -o downloaded && cat downloaded'],
+      commands: ['sed', 'cat'],
+      env: { VERSION: '0.1.0', URL: `${ctx.url}0.1.0/SHA256SUMS` },
+    });
+
+    expect(result).toStrictEqual({
+      exitCode: 0,
+      stdout: `${hash}  pomcp-v0.1.0-linux-x64.tar.gz\n`,
+      stderr: '',
+    });
+  },
+);
 
 test('it rejects a corrupt download before extraction', async () => {
   const ctx = await setupTest();
