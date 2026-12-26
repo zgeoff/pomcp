@@ -14,13 +14,10 @@
 
 **pomcp** lets your agent try gear and passive changes on a saved Path of Building (PoE2) character.
 
-> Swap my +30% fire Ruby Ring for Dawn Spiral, a Gold Ring with +80 Life. Still capped? Save it.
+> How can I fit a Headhunter into my build without giving up too much?
 
-On a level 72 Ranger in PoB 0.28.0, Life rose **894 → 974** but Fire Resistance fell **75% → 45%**.
-Your agent saves a separate proposal with notes. In PoB, open **Compare > Import > Import from
-Folder** and select `pomcp/Ranger/Dawn Spiral.xml`.
-
-Your original stays intact. pomcp can't see unsaved edits, your account or live trade prices.
+Open **Compare > Import > Import from Folder** in PoB to try your agent’s proposal alongside your
+build.
 
 ## Install
 
