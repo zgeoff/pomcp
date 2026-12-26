@@ -18,7 +18,11 @@ export async function appendNotices(folder: string, inputs: string[]) {
   }
 
   const notices = join(import.meta.dir, 'notices');
-  const contents = [await readFile(join(notices, 'bun.txt'), 'utf8')];
+
+  const contents = [
+    await readFile(join(notices, 'bun.txt'), 'utf8'),
+    await readFile(join(notices, 'pob.txt'), 'utf8'),
+  ];
 
   for (const [name, path] of packages) {
     contents.push(name);

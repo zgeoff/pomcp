@@ -15,7 +15,12 @@ const directory = z
   .optional();
 
 const names = z.array(z.string());
-const output = z.strictObject({ output: z.string() });
+
+const output = z.strictObject({
+  output: z.string(),
+  pob: z.string().describe('PoB version used for this result.'),
+});
+
 const procedure = oc.errors({ REFUSED: {} });
 
 export const contract = {
@@ -25,7 +30,7 @@ export const contract = {
         mcp.tool({
           name: 'pomcp_execute',
           description:
-            'Run Lua in your local PoE2 session. Start with return help() or return pob.builds(), then pob.open("name"). Globals persist until reset. Only pob.propose creates a comparison XML. Return a small result or use inspect().',
+            'Run Lua in your local PoE2 session and return the output and installed PoB version. Start with return help() or return pob.builds(), then pob.open("name"). Globals persist until reset. Only pob.propose creates a comparison XML. Return a small result or use inspect().',
         }),
       )
       .input(z.strictObject({ code }))
@@ -35,7 +40,7 @@ export const contract = {
         mcp.tool({
           name: 'pomcp_reset',
           description:
-            'Discard the Lua session and its experiments. Use this to start fresh after an error. Saved files and proposals stay on disk.',
+            'Discard the Lua session and its experiments. Use this after a PoB update to load the installed version on your next call. Saved files and proposals stay on disk.',
         }),
       )
       .input(z.strictObject({}))
@@ -58,14 +63,13 @@ export const contract = {
     doctor: procedure
       .meta(
         mcp.tool({
-          description: 'Check the worker and PoB. Use --setup once to fetch verified sources.',
+          description: 'Check installed PoB2 and show its version, location and Builds folder.',
         }),
       )
       .input(
         z.strictObject({
           dir: directory,
-          setup: z.boolean().optional(),
-          archive: z.string().describe('Pinned GitHub ZIP to use with --setup.').optional(),
+          setup: z.boolean().describe('Compatibility alias for the same offline check.').optional(),
         }),
       )
       .output(
@@ -73,12 +77,13 @@ export const contract = {
           pob: z.string(),
           directory: z.string(),
           builds: z.number().nullable(),
-          cache: z.string(),
+          source: z.string(),
+          reason: z.string(),
         }),
       ),
     version: procedure
-      .meta(mcp.tool({ description: 'Show pomcp version and pinned PoB revision.' }))
+      .meta(mcp.tool({ description: 'Show the pomcp version. Use doctor for PoB.' }))
       .input(z.strictObject({}))
-      .output(z.strictObject({ version: z.string(), revision: z.string() })),
+      .output(z.strictObject({ version: z.string() })),
   },
 };

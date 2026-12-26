@@ -40,7 +40,7 @@
       "dependencies": {
         "@pomcp/session": "workspace:*",
         "@zgeoff/std": "catalog:",
-        "fflate": "catalog:",
+        "saxes": "catalog:",
         "zod": "catalog:",
       },
     },

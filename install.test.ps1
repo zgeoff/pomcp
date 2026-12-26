@@ -1,16 +1,15 @@
 $ErrorActionPreference = 'Stop'
 $local = $env:LOCALAPPDATA
-$cache = $env:POMCP_CACHE
 $root = Join-Path ([IO.Path]::GetTempPath()) ("pomcp test " + [guid]::NewGuid())
 $env:LOCALAPPDATA = Join-Path $root 'Local'
-$env:POMCP_CACHE = Join-Path $root 'cache'
 $directory = Join-Path $env:LOCALAPPDATA 'pomcp'
 $installer = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'install.ps1')
 
 New-Item -ItemType Directory -Path $env:LOCALAPPDATA | Out-Null
 try {
     Write-Host "Installing stable with PowerShell $($PSVersionTable.PSVersion)"
-    $installer | Invoke-Expression
+    $messages = $installer | Invoke-Expression 3>&1
+    $messages | Write-Host
     $executable = Join-Path $directory 'pomcp.exe'
     foreach ($name in 'pomcp-worker.exe', 'LICENSE', 'THIRD-PARTY.txt') {
         if (!(Test-Path -LiteralPath (Join-Path $directory $name) -PathType Leaf)) {
@@ -18,13 +17,19 @@ try {
         }
     }
 
-    $archive = 'pomcp-v0.1.0-win32-x64.zip'
+    $stable = & $executable version --human
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot run the stable executable' }
+    if ($stable -like 'pomcp 0.1.0 *' -and ($messages -join ' ') -notlike '*Rerun this installer*') {
+        throw 'Missing guidance for users of 0.1.0'
+    }
+
+    $archive = 'pomcp-v0.2.0-win32-x64.zip'
     $zip = Join-Path $root $archive
-    $files = 'pomcp.exe', 'pomcp-worker.exe', 'LICENSE', 'THIRD-PARTY.txt'
-    Compress-Archive -LiteralPath ($files | ForEach-Object { Join-Path $directory $_ }) -DestinationPath $zip
+    $built = Get-ChildItem -Path (Join-Path $PSScriptRoot 'dist/artifacts/pomcp-v*-win32-x64.zip')
+    Copy-Item -LiteralPath $built.FullName -Destination $zip
     $hash = (Get-FileHash -LiteralPath $zip).Hash
     Set-Content -LiteralPath (Join-Path $root 'SHA256SUMS') -Value "$hash  $archive"
-    function Invoke-RestMethod { @{ tag_name = '@zgeoff/pomcp@0.1.0' } }
+    function Invoke-RestMethod { @{ tag_name = '@zgeoff/pomcp@0.2.0' } }
     function Invoke-WebRequest([string]$Uri, [switch]$UseBasicParsing, [string]$OutFile) {
         Copy-Item -LiteralPath (Join-Path $root (Split-Path $Uri -Leaf)) -Destination $OutFile
     }
@@ -60,6 +65,5 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Cannot run installed worker' }
 } finally {
     $env:LOCALAPPDATA = $local
-    $env:POMCP_CACHE = $cache
     Remove-Item -LiteralPath $root -Recurse -Force
 }

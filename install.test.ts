@@ -10,16 +10,16 @@ async function setupTest() {
   const stubDirectory = join(tempDirectory, 'bin');
   const local = join(tempDirectory, 'home', '.local');
   const directory = join(local, 'pomcp');
-  const archive = 'pomcp-v0.1.0-linux-x64.tar.gz';
+  const archive = 'pomcp-v0.2.0-linux-x64.tar.gz';
   const releases = 'https://github.com/zgeoff/pomcp/releases';
-  const url = `${releases}/download/%40zgeoff/pomcp%400.1.0`;
+  const url = `${releases}/download/%40zgeoff/pomcp%40`;
 
   createStubBin(stubDirectory, 'curl', {
     script: `#!/bin/sh
 case "$2" in
-  -o) printf '%s' '${releases}/tag/%40zgeoff%2Fpomcp%400.1.0' ;;
-  '${url}/SHA256SUMS') cp SHA256SUMS "$4" ;;
-  '${url}/${archive}') cp '${archive}' "$4" ;;
+  -o) printf '%s' "${releases}/tag/%40zgeoff%2Fpomcp%40$VERSION" ;;
+  "${url}$VERSION/SHA256SUMS") sed "s/0.2.0/$VERSION/" SHA256SUMS >"$4" ;;
+  "${url}$VERSION/pomcp-v$VERSION-linux-x64.tar.gz") cp '${archive}' "$4" ;;
   *) exit 22 ;;
 esac`,
   });
@@ -45,7 +45,7 @@ esac`,
 
   const stdin = await Bun.file(join(import.meta.dir, 'install.sh')).text();
 
-  const install = (status = 0) =>
+  const install = (status = 0, version = '0.2.0') =>
     runBashScript({
       script: '-c',
       args: ['exec sh'],
@@ -69,7 +69,7 @@ esac`,
         'mv',
         'rm',
       ],
-      env: { STATUS: String(status) },
+      env: { STATUS: String(status), VERSION: version },
     });
 
   return {
@@ -84,15 +84,15 @@ esac`,
   };
 }
 
-test('it installs both executables and notices after running setup', async () => {
+test('it installs both executables and notices after checking PoB', async () => {
   const ctx = await setupTest();
   const result = await ctx.install();
 
   expect(result).toStrictEqual({
     exitCode: 0,
-    stdout: `Downloading pomcp-v0.1.0-linux-x64.tar.gz
-doctor --setup --human
-Installed @zgeoff/pomcp@0.1.0 to ${ctx.directory}/pomcp
+    stdout: `Downloading pomcp-v0.2.0-linux-x64.tar.gz
+doctor --human
+Installed @zgeoff/pomcp@0.2.0 to ${ctx.directory}/pomcp
 For this shell, run:
 export PATH="$HOME/.local/pomcp:$PATH"
 `,
@@ -108,6 +108,19 @@ export PATH="$HOME/.local/pomcp:$PATH"
     'pomcp',
     'pomcp-worker',
   ]);
+});
+
+test('it warns fresh users when the stable release cannot use installed PoB', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.install(0, '0.1.0');
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.stringContaining('version --human'),
+    stderr: expect.stringMatching(
+      /calculations will not work.*doctor --setup yourself.*Rerun this installer/su,
+    ),
+  });
 });
 
 test('it rejects an unsupported architecture before downloading', async () => {
@@ -203,7 +216,7 @@ test('it leaves an unrelated installation alone', async () => {
   expect(content).toBe('mine');
 });
 
-test('it keeps the existing install when setup fails during an update', async () => {
+test('it keeps the existing install when doctor fails during an update', async () => {
   const ctx = await setupTest();
 
   await ctx.install();
@@ -215,8 +228,8 @@ test('it keeps the existing install when setup fails during an update', async ()
 
   expect(result).toStrictEqual({
     exitCode: 1,
-    stdout: expect.stringContaining('doctor --setup'),
-    stderr: expect.stringContaining('setup failed'),
+    stdout: expect.stringContaining('doctor --human'),
+    stderr: expect.stringContaining('doctor failed'),
   });
 
   const content = await Bun.file(file).text();
@@ -329,7 +342,7 @@ esac`,
 
   expect(result).toStrictEqual({
     exitCode: 1,
-    stdout: expect.stringContaining('doctor --setup'),
+    stdout: expect.stringContaining('doctor --human'),
     stderr: expect.stringContaining('cannot install'),
   });
 

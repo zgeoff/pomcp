@@ -14,6 +14,9 @@
 
 **pomcp** lets your agent try gear and passive changes on a saved Path of Building (PoE2) character.
 
+pomcp is an independent project. Grinding Gear Games has no affiliation with pomcp and does not
+sponsor or endorse it.
+
 > How can I fit a Headhunter into my build without giving up too much?
 
 Open **Compare > Import > Import from Folder** in PoB to try your agent’s proposal alongside your
@@ -21,8 +24,15 @@ build.
 
 ## Install
 
-Both installers verify the archive and run `pomcp doctor --setup`. The first run downloads about
-[481 MiB of PoB source](./docs/reference/session.md#setup-and-discovery).
+Install
+[Path of Building Community for PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/latest)
+first. On Windows, pomcp looks in the default installation folder. If you use Linux, Wine or a
+portable copy, [set `POMCP_POB_DIR`](./docs/reference/session.md#setup-and-discovery) before running
+the installer.
+
+The installer downloads and verifies the pomcp archive and runs `pomcp doctor`. Check the
+[release assets](https://github.com/zgeoff/pomcp/releases/latest) for your platform’s download size.
+pomcp calculates results offline using your local PoB files.
 
 ```powershell
 # Windows x64 (PowerShell 5.1 or later)
@@ -36,9 +46,9 @@ Invoke-RestMethod -UseBasicParsing https://raw.githubusercontent.com/zgeoff/pomc
 
 Run the PATH command the installer prints for your current shell. Rerun the installer to update.
 
-To install manually, run `npm install -g @zgeoff/pomcp` (Node.js 22+). Or extract the
-[release archive](https://github.com/zgeoff/pomcp/releases/latest) and add its folder to PATH. In
-either case, run `pomcp doctor --setup` next.
+For a manual install, run `npm install -g @zgeoff/pomcp` with Node.js 22 or later, or extract the
+[release archive](https://github.com/zgeoff/pomcp/releases/latest) and add its folder to PATH. Run
+`pomcp doctor` after either method.
 
 ## Usage
 

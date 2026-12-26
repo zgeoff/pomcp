@@ -7,10 +7,11 @@ import { encodeHostFrame } from './encode-host-frame.ts';
 import { message } from './message.ts';
 import { protocol } from './protocol.ts';
 import { readEngine } from './read-engine.ts';
+import type { Installation } from './types.ts';
 
 interface Options {
   executable: string;
-  cache: string;
+  installation: Installation;
   spawn: typeof Bun.spawn;
   clock: Clock;
   timeoutMs: number;
@@ -47,22 +48,19 @@ export function createWorker(options: Options): Worker {
 
       try {
         if (!active) {
-          const sources = readEngine(options.cache);
+          const snapshot = readEngine(options.installation);
 
-          if (!sources) {
-            return {
-              kind: 'refused',
-              message: 'Move any damaged cache aside, then run pomcp doctor --setup.',
-            };
+          if (snapshot.kind === 'refused') {
+            return snapshot;
           }
 
-          const started = start(options);
+          const started = start(options, snapshot.version);
 
           current = started;
           active = started;
 
           await started.child.stdin.write(`${String(Buffer.byteLength(script))}\n${script}`);
-          await started.child.stdin.write(sources);
+          await started.child.stdin.write(snapshot.sources);
         }
 
         const signal = active.controller.signal;
@@ -99,7 +97,7 @@ export function createWorker(options: Options): Worker {
         const reason =
           error instanceof Error && 'code' in error && error.code === 'EPERM'
             ? 'Permission denied. Allow local worker processes and stdin/stdout pipes.'
-            : 'Worker stopped. Check that pomcp-worker is executable beside pomcp, then reopen the build.';
+            : 'Worker stopped. Check that pomcp-worker is executable beside pomcp, finish any PoB update and reopen the build.';
 
         return {
           kind: 'lost',
@@ -112,7 +110,7 @@ export function createWorker(options: Options): Worker {
   };
 }
 
-function start(options: Options) {
+function start(options: Options, version: string) {
   const child = options.spawn([options.executable, String(process.pid)], {
     env: {},
     stdin: 'pipe',
@@ -120,7 +118,7 @@ function start(options: Options) {
     stderr: 'ignore',
   });
 
-  return { child, controller: new AbortController(), reader: child.stdout.getReader() };
+  return { child, version, controller: new AbortController(), reader: child.stdout.getReader() };
 }
 
 async function run(
@@ -139,7 +137,7 @@ async function run(
     const frame = message.parse(JSON.parse(line));
 
     if (frame.kind === 'result') {
-      return { kind: 'result', output: frame.output };
+      return { kind: 'result', output: frame.output, pob: worker.version };
     }
 
     if (frame.kind === 'error') {

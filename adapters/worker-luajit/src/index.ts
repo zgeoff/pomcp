@@ -1,3 +1,3 @@
 export { createWorker } from './create-worker.ts';
-export { installEngine } from './install-engine.ts';
-export { revision } from './constants.ts';
+export { resolveInstallation } from './resolve-installation.ts';
+export type { Installation } from './types.ts';

@@ -6,7 +6,8 @@ import { createBuilds, resolveBuildDirectory } from '@pomcp/builds-local';
 import { contract } from '@pomcp/contract';
 import { createSession } from '@pomcp/session';
 import type { Result } from '@pomcp/session';
-import { createWorker, installEngine, revision } from '@pomcp/worker-luajit';
+import { createWorker } from '@pomcp/worker-luajit';
+import type { Installation } from '@pomcp/worker-luajit';
 import { runContractCLI } from '@zgeoff/orpc-cli';
 import type { CLIIO } from '@zgeoff/orpc-cli';
 import type { Clock } from '@zgeoff/std';
@@ -16,12 +17,11 @@ import { escapeControls } from './escape-controls.ts';
 interface Options {
   clock: Clock;
   home: string;
-  cache: string;
+  installation: Installation;
   executable: string;
   version: string;
   io: CLIIO;
   spawn: typeof Bun.spawn;
-  download: typeof fetch;
 }
 
 export async function startCLI(options: Options, argv: string[]) {
@@ -131,17 +131,6 @@ export async function startCLI(options: Options, argv: string[]) {
       doctor: api.doctor.handler(async (ctx) => {
         const input = ctx.input;
         const refuse = ctx.errors.REFUSED;
-
-        if (input.setup === true) {
-          try {
-            await installEngine(options.cache, options.download, input.archive);
-          } catch {
-            throw refuse({
-              message: `Setup failed. Check the ZIP and network. Move any damaged cache aside and retry. Cache: ${options.cache}`,
-            });
-          }
-        }
-
         const folder = directory(input.dir);
 
         if (typeof folder !== 'string') {
@@ -153,14 +142,19 @@ export async function startCLI(options: Options, argv: string[]) {
 
         const result = resolveOutput(response, refuse);
 
+        if (result.output !== result.pob || !options.installation.path) {
+          throw refuse({ message: 'PoB version mismatch. Finish the update and retry.' });
+        }
+
         return {
-          pob: result.output,
+          pob: result.pob,
           directory: folder,
           builds: Array.isArray(builds) ? builds.length : null,
-          cache: options.cache,
+          source: options.installation.path,
+          reason: options.installation.reason,
         };
       }),
-      version: api.version.handler(() => ({ version: options.version, revision })),
+      version: api.version.handler(() => ({ version: options.version })),
     },
   };
 
@@ -193,7 +187,7 @@ interface Failure {
 
 function resolveOutput(result: Result, refuse: (input: Failure) => Error) {
   if (result.kind === 'result') {
-    return { output: result.output };
+    return { output: result.output, pob: result.pob };
   }
 
   throw refuse({ message: result.message });
