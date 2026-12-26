@@ -19,7 +19,9 @@ your PC.
 
 Install Path of Building Community for PoE2 on Windows or Linux x64. If you use a portable copy,
 Wine or Linux, [set `POMCP_POB_DIR`](../../docs/reference/session.md#setup-and-discovery) to the
-installation folder. Use Node.js 22 or later with optional dependencies enabled.
+installation folder.
+
+Use Node.js 22 or later and keep optional dependencies enabled.
 
 ```sh
 npm install -g @zgeoff/pomcp
@@ -39,9 +41,9 @@ Set your MCP client's command to `pomcp` and its arguments to `["mcp"]`.
 
 ## Features
 
-- **[Compare a ring](../../docs/guides/compare.md):** Preview an item, then save a named variant
-  with notes to open in PoB through **Compare > Import > Import from Folder**.
-- **[Explore PoB](../../docs/reference/session.md):** Inspect live Lua objects and search the
+- **[Compare a ring](../../docs/guides/compare.md)**. Preview an item and save a named variant with
+  notes. Open it in PoB through **Compare > Import > Import from Folder**.
+- **[Explore PoB](../../docs/reference/session.md)**. Inspect live Lua objects and search the
   installed Lua source.
 
 ## Configuration

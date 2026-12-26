@@ -14,8 +14,7 @@
 
 **pomcp** lets your agent try gear and passive changes on a saved Path of Building (PoE2) character.
 
-pomcp is an independent project. Grinding Gear Games has no affiliation with pomcp and does not
-sponsor or endorse it.
+Grinding Gear Games has no affiliation with pomcp and does not sponsor or endorse it.
 
 > How can I fit a Headhunter into my build without giving up too much?
 
@@ -24,15 +23,14 @@ build.
 
 ## Install
 
-Install
-[Path of Building Community for PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/latest)
-first. On Windows, pomcp looks in the default installation folder. If you use Linux, Wine or a
-portable copy, [set `POMCP_POB_DIR`](./docs/reference/session.md#setup-and-discovery) before running
-the installer.
+Install [PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/latest)
+first. If you use Linux, Wine or a custom or portable installation,
+[set `POMCP_POB_DIR`](./docs/reference/session.md#setup-and-discovery). On Windows, pomcp finds the
+default installation.
 
-The installer downloads and verifies the pomcp archive and runs `pomcp doctor`. Check the
-[release assets](https://github.com/zgeoff/pomcp/releases/latest) for your platform’s download size.
-pomcp calculates results offline using your local PoB files.
+The installer verifies the [pomcp download](https://github.com/zgeoff/pomcp/releases/latest) and
+runs `pomcp doctor`. See the release assets for download sizes. Calculations use local PoB files
+offline.
 
 ```powershell
 # Windows x64 (PowerShell 5.1 or later)
@@ -46,7 +44,7 @@ Invoke-RestMethod -UseBasicParsing https://raw.githubusercontent.com/zgeoff/pomc
 
 Run the PATH command the installer prints for your current shell. Rerun the installer to update.
 
-For a manual install, run `npm install -g @zgeoff/pomcp` with Node.js 22 or later, or extract the
+To install manually, run `npm install -g @zgeoff/pomcp` (Node.js 22+). Or extract the
 [release archive](https://github.com/zgeoff/pomcp/releases/latest) and add its folder to PATH. Run
 `pomcp doctor` after either method.
 
