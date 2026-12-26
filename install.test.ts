@@ -30,8 +30,18 @@ esac`,
   await chmod(executable, 0o755);
 
   await $`touch pomcp-worker LICENSE THIRD-PARTY.txt`.cwd(tempDirectory);
-  await $`tar -czf ${archive} pomcp pomcp-worker LICENSE THIRD-PARTY.txt`.cwd(tempDirectory);
-  await $`sha256sum ${archive} > SHA256SUMS`.cwd(tempDirectory);
+
+  const pack = async () => {
+    await $`tar -czf ${archive} pomcp pomcp-worker LICENSE THIRD-PARTY.txt`.cwd(tempDirectory);
+
+    const bytes = await Bun.file(join(tempDirectory, archive)).arrayBuffer();
+
+    const hash = Bun.SHA256.hash(bytes, 'hex');
+
+    await writeFile(join(tempDirectory, 'SHA256SUMS'), `${hash}  ${archive}\n`);
+  };
+
+  await pack();
 
   const stdin = await Bun.file(join(import.meta.dir, 'install.sh')).text();
 
@@ -64,6 +74,7 @@ esac`,
 
   return {
     install,
+    pack,
     stubDirectory,
     tempDirectory,
     local,
@@ -286,11 +297,7 @@ test('it refuses an archive with a link in place of the executable', async () =>
   await rename(join(ctx.tempDirectory, 'pomcp'), join(ctx.tempDirectory, 'other'));
   await symlink('/bin/true', join(ctx.tempDirectory, 'pomcp'));
 
-  await $`tar -czf ${ctx.archive} pomcp pomcp-worker LICENSE THIRD-PARTY.txt`.cwd(
-    ctx.tempDirectory,
-  );
-
-  await $`sha256sum pomcp-v0.1.0-linux-x64.tar.gz > SHA256SUMS`.cwd(ctx.tempDirectory);
+  await ctx.pack();
 
   const result = await ctx.install();
 
