@@ -20,7 +20,9 @@ export function resolveInstallation(
     const second = join(appData, 'Path of Building Community (PoE2)');
 
     try {
-      const paths = [first, second].filter((path) => lstatSync(path, { throwIfNoEntry: false }));
+      const paths = [first, second].filter(
+        (path) => lstatSync(path, { throwIfNoEntry: false })?.isFile() === false,
+      );
 
       if (paths.length > 1) {
         return {

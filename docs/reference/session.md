@@ -52,25 +52,26 @@ never converts saves.
 Globals and functions persist in one server. A CLI run starts fresh. Commands emit JSON by default.
 Add `--human` for plain text.
 
-| Call                                | Result                                                                         |
-| ----------------------------------- | ------------------------------------------------------------------------------ |
-| `help()`, `pob.version()`           | Quick reference and PoB version                                                |
-| `pob.builds()`, `pob.open(name)`    | List saved names, then open one as `build`                                     |
-| `pob.new()`, `pob.load(text)`       | Start fresh or load XML or a compressed share code without a file association  |
-| `pob.changed()`, `pob.reload()`     | Check the saved original for changes or discard edits and reread it            |
-| `pob.recalculate()`, `pob.export()` | Recompute the main output or return the game’s XML                             |
-| `pob.propose(name, notes)`          | Append notes to a variant under `Builds/pomcp/<original>/` and return its path |
-| `inspect(value)`, `source(fn)`      | Show fields or a function's definition with preceding annotations              |
-| `search(pattern)`                   | Find up to 24 matches for a Lua pattern in the loaded source                   |
-| `examples(symbol)`                  | Explain that installed PoB omits upstream tests and suggest `search`           |
-| `read(path, start, stop)`           | Read up to 80 numbered lines from the source the worker loaded                 |
+| Call                                | Result                                                                        |
+| ----------------------------------- | ----------------------------------------------------------------------------- |
+| `help()`, `pob.version()`           | Quick reference and PoB version                                               |
+| `pob.builds()`, `pob.open(name)`    | List saved names, then open one as `build`                                    |
+| `pob.new()`, `pob.load(text)`       | Start fresh or load XML or a compressed share code without a file association |
+| `pob.changed()`, `pob.reload()`     | Check the saved original for changes or discard edits and reread it           |
+| `pob.recalculate()`, `pob.export()` | Recompute the main output or return the game’s XML                            |
+| `pob.propose(name, notes)`          | Save notes and XML in `Builds/pomcp/<game>/<original>/` and return its path   |
+| `inspect(value)`, `source(fn)`      | Show fields or a function's definition with preceding annotations             |
+| `search(pattern)`                   | Find up to 24 matches for a Lua pattern in the loaded source                  |
+| `examples(symbol)`                  | Explain that installed PoB omits upstream tests and suggest `search`          |
+| `read(path, start, stop)`           | Read up to 80 numbered lines from the source the worker loaded                |
 
-Use a distinct file name for each proposal. Originals with the same base name share a proposal
-folder. Before saving a proposal, Bun checks the current XML against the copy you opened. Bun
-refuses to overwrite an existing file. The proposal stays on disk if a later Lua expression fails. A
-proposal needs a volume with hard links, such as NTFS or ext4. pomcp checks the source before and
-after linking a complete file. Stock PoB and pomcp share no lock. Finish saving before proposing and
-repeat the experiment if you save during a proposal. Only the player can see unsaved PoB edits.
+Use a distinct file name for each proposal. Within each game, originals with the same base name
+share a proposal folder. Before saving a proposal, Bun checks the current XML against the copy you
+opened. Bun refuses to overwrite an existing file. The proposal stays on disk if a later Lua
+expression fails. A proposal needs a volume with hard links, such as NTFS or ext4. pomcp checks the
+source before and after linking a complete file. Stock PoB and pomcp share no lock. Finish saving
+before proposing and repeat the experiment if you save during a proposal. Only the player can see
+unsaved PoB edits.
 
 Discovery scans up to 4,096 entries and 24 subfolder levels. Point `--dir` at a smaller folder if
 you reach either limit.

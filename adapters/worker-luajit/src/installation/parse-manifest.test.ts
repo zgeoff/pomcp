@@ -42,7 +42,7 @@ test.each([
 });
 
 test.each([
-  ['-PoE2', ''],
+  ['-PoE2', '-unknown'],
   ['1.2.3', ''],
   ['1.2.3', 'unknown'],
   ['PoBVersion', 'PoB'],
@@ -72,4 +72,15 @@ test.each([
   const manifest = buildMockManifest();
 
   expect(parseManifest(manifest.xml.replace(before, after))).toBeNull();
+});
+
+test('it recognizes a PoE1 release from before the Foulborn map', () => {
+  const manifest = buildMockManifest('2.50.0', 'PoE1');
+
+  const xml = manifest.xml.replace(
+    `<File sha1="${manifest.hash}" name="Data/ModFoulbornMap.jsonc"/>`,
+    '',
+  );
+
+  expect(parseManifest(xml)?.game).toBe('PoE1');
 });

@@ -32,9 +32,9 @@ copy in memory. You decide whether to use its proposal in PoB.
    return pob.propose("Gold", "Replace Ring 1 with a Gold Ring for Life")
    ```
 
-5. In the original build, open **Compare > Import > Import from Folder**. Select
-   `pomcp/Ranger/Gold.xml` to compare. Delete the variant in your file manager when you no longer
-   need it.
+5. In the original build, open **Compare > Import > Import from Folder**. Choose the file that
+   `pob.propose` returned, such as `pomcp/PoE2/Ranger/Gold.xml`. Delete the variant in your file
+   manager when you no longer need it.
 
 For a single CLI run, save both snippets in one Lua file and change the first `return` to
 `print(base.Life, preview.Life)`. Run `pomcp run experiment.lua --human`.

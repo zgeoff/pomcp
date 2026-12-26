@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { $ } from 'bun';
@@ -67,11 +67,27 @@ try {
     const installation = await checkPortable(parent, release);
 
     if (windows) {
+      const documents = release.game === 'PoE1' ? 'Path of Building' : 'Path of Building (PoE2)';
+      const settings = join(parent, 'Documents', documents);
+      const marker = join(installation, 'installed.cfg');
+      const saves = join(parent, 'My Builds');
+
+      await mkdir(settings, { recursive: true });
+      await writeFile(marker, '');
+
+      await writeFile(
+        join(settings, 'Settings.xml'),
+        `<${release.root}><Misc buildPath="${saves}"/></${release.root}>`,
+      );
+
       const detected = await $`${join(folder, binary)} doctor --human`
-        .env({ ...automatic, APPDATA: parent })
+        .env({ ...automatic, APPDATA: parent, USERPROFILE: parent, HOME: parent })
         .text();
 
       assert.ok(detected.includes(`${installation} (Windows default)`));
+      assert.ok(detected.includes(`Builds in ${saves} (`));
+
+      await unlink(marker);
     }
 
     await rename(installation, join(folder, release.folder));

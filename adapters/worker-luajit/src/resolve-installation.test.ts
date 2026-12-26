@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { resolveInstallation } from './resolve-installation.ts';
@@ -89,5 +89,31 @@ test('it identifies an override by manifest even with a misleading path and vers
     game: 'PoE1',
     path: ctx.second,
     reason: 'POMCP_POB_DIR',
+  });
+});
+
+test('it ignores a regular file with the other game’s folder name', () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.first, '');
+  seedInstallation(ctx.second, '0.28.0');
+
+  expect(resolveInstallation(undefined, ctx.parent)).toStrictEqual({
+    kind: 'selected',
+    game: 'PoE2',
+    path: ctx.second,
+    reason: 'Windows default',
+  });
+});
+
+test('it does not switch games when a linked default cannot be verified', () => {
+  const ctx = setupTest();
+
+  seedInstallation(ctx.second, '0.28.0');
+  symlinkSync(ctx.second, ctx.first, 'junction');
+
+  expect(resolveInstallation(undefined, ctx.parent)).toMatchObject({
+    kind: 'refused',
+    message: expect.stringContaining('POMCP_POB_DIR'),
   });
 });

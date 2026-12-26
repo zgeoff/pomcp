@@ -77,7 +77,7 @@ export function parseManifest(text: string) {
     !valid ||
     !hasDefault ||
     game === undefined ||
-    (game === 'PoE1') !== files.has(foulborn) ||
+    (game === 'PoE2' && files.has(foulborn)) ||
     version === undefined ||
     !/^\d+\.\d+\.\d+$/u.test(version) ||
     files.size > 4096 ||

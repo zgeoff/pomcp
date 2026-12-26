@@ -103,9 +103,9 @@ test('it leaves an existing variant untouched', () => {
   const xml = '<PathOfBuilding2><Build/></PathOfBuilding2>';
 
   writeFileSync(join(ctx.root, 'Test.xml'), xml);
-  mkdirSync(join(ctx.root, 'pomcp', 'Test'), { recursive: true });
+  mkdirSync(join(ctx.root, 'pomcp', 'PoE2', 'Test'), { recursive: true });
 
-  const path = join(ctx.root, 'pomcp', 'Test', 'Ring.xml');
+  const path = join(ctx.root, 'pomcp', 'PoE2', 'Test', 'Ring.xml');
 
   writeFileSync(path, 'keep');
 
@@ -116,7 +116,7 @@ test('it leaves an existing variant untouched', () => {
   const result = ctx.builds.propose(source, 'Ring', xml);
 
   expect({
-    files: readdirSync(join(ctx.root, 'pomcp', 'Test')),
+    files: readdirSync(join(ctx.root, 'pomcp', 'PoE2', 'Test')),
     result,
     contents: readFileSync(path, 'utf8'),
   }).toStrictEqual({
@@ -244,4 +244,28 @@ test('it refuses PoE2 XML as a proposal for a PoE1 original', () => {
     kind: 'refused',
     message: expect.stringContaining('PoE1'),
   });
+});
+
+test('it keeps same-named proposals for different games in separate folders', () => {
+  const ctx = setupTest();
+  const first = createBuilds(ctx.root, 'PoE1');
+
+  mkdirSync(join(ctx.root, 'League'));
+
+  writeFileSync(
+    join(ctx.root, 'League', 'Sample.xml'),
+    '<PathOfBuilding><Build/></PathOfBuilding>',
+  );
+
+  writeFileSync(join(ctx.root, 'Sample.xml'), '<PathOfBuilding2><Build/></PathOfBuilding2>');
+
+  const scion = first.read('League/Sample');
+  const ranger = ctx.builds.read('Sample');
+
+  assert.ok(scion.kind === 'saved' && ranger.kind === 'saved');
+  first.propose(scion, 'Gold', scion.xml);
+
+  const result = ctx.builds.propose(ranger, 'Gold', ranger.xml);
+
+  expect(result).toBe(join(ctx.root, 'pomcp', 'PoE2', 'Sample', 'Gold.xml'));
 });

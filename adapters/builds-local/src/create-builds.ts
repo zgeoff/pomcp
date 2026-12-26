@@ -147,9 +147,11 @@ export function createBuilds(directory: string, game: Game): Builds {
       }
 
       try {
-        const folder = join(root, 'pomcp', basename(source.name));
+        const proposals = join(root, 'pomcp');
+        const variants = join(proposals, game);
+        const folder = join(variants, basename(source.name));
 
-        for (const path of [join(root, 'pomcp'), folder]) {
+        for (const path of [proposals, variants, folder]) {
           if (!existsSync(path)) {
             mkdirSync(path);
           }

@@ -162,7 +162,7 @@ export async function checkSession(
     await check('build.itemsTab:AddItem(ring);return life()', release.equipped);
     await refused('pob.propose("../unsafe","notes")', /safe file/u);
 
-    const path = join(directory, 'pomcp', 'Sample', 'Gold.xml');
+    const path = join(directory, 'pomcp', release.game, 'Sample', 'Gold.xml');
 
     await check('return pob.propose("Gold","Extra life & a ring")', path);
     await refused('pob.propose("Gold","changed")', /unused name/u);
@@ -206,6 +206,8 @@ export async function checkSession(
     await refused(`pob.load("${deflateSync(wrong).toString('base64url')}")`, /Expected/u);
 
     if (release.game === 'PoE1') {
+      await check('return type(data.foulbornMap.Abyssus)', 'table');
+
       await check(
         `local xml = pob.export()
          local spec = xml:match("<Spec .-</Spec>")
@@ -239,18 +241,34 @@ export async function checkSession(
 
     await writeFile(manifest, replacement);
     await refused('return pob.version()', /Expected PoE/u);
-    await writeFile(manifest, previous.replace(`number="${version}"`, 'number="0.29.0"'));
+
+    const updated = Buffer.concat([
+      Buffer.from('#@ Updated\r\n'),
+      source.subarray(source.indexOf(10) + 1),
+    ]);
+
+    const current = previous
+      .replace(`number="${version}"`, 'number="0.29.0"')
+      .replace(Bun.SHA1.hash(source, 'hex'), Bun.SHA1.hash(updated, 'hex'));
+
+    await writeFile(launch, updated);
+    await writeFile(manifest, current);
 
     version = '0.29.0';
 
     await check('return life,build,pob.version()', 'nil\tnil\t0.29.0');
+    await check('return read("Launch.lua",1,1):match("Updated")', 'Updated');
+    await writeFile(launch, source);
     await writeFile(manifest, previous);
-    await check('return pob.version()', '0.29.0');
+    await check('return pob.version(),read("Launch.lua",1,1):match("Updated")', '0.29.0\tUpdated');
     await refused('while true do end', /Time limit/u);
 
     version = release.version;
 
-    await check('return pob.version()', version);
+    await check(
+      'return pob.version(),read("Launch.lua",1,1):match("SimpleGraphic")',
+      `${version}\tSimpleGraphic`,
+    );
 
     await refused(
       'pob.open("Sample");local save=build.SaveDB;build.SaveDB=function(self,name) local text=save(self,name); self.SaveDB=save; pob.reload();return text end;pob.propose("Reentrant","test")',

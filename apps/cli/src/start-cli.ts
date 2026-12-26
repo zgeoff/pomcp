@@ -44,15 +44,13 @@ export async function startCLI(options: Options, argv: string[]) {
 
     const builds = createBuilds(folder, installation.game);
 
-    worker = createWorker({ ...options, installation, timeoutMs: 15_000 });
+    const startSession = () => {
+      worker = createWorker({ ...options, installation, timeoutMs: 15_000 });
 
-    return {
-      kind: 'ready' as const,
-      installation,
-      folder,
-      builds,
-      session: createSession(builds, worker),
+      return createSession(builds, worker);
     };
+
+    return { kind: 'ready' as const, installation, folder, builds, startSession };
   };
 
   const tools = {
@@ -79,7 +77,7 @@ export async function startCLI(options: Options, argv: string[]) {
       return selected.message;
     }
 
-    local = selected.session;
+    local = selected.startSession();
 
     const server = new McpServer({ name: 'pomcp', version: options.version });
 
@@ -132,7 +130,7 @@ export async function startCLI(options: Options, argv: string[]) {
           throw refuse({ message: selected.message });
         }
 
-        const result = await selected.session.run(code, input.build);
+        const result = await selected.startSession().run(code, input.build);
 
         return resolveOutput(result, refuse);
       }),
@@ -162,7 +160,7 @@ export async function startCLI(options: Options, argv: string[]) {
         }
 
         const builds = await selected.builds.list();
-        const response = await selected.session.run('return pob.version()');
+        const response = await selected.startSession().run('return pob.version()');
 
         const result = resolveOutput(response, refuse);
 
