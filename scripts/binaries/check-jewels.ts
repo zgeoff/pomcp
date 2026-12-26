@@ -158,4 +158,19 @@ Historic]])`,
       expected,
     );
   }
+
+  await check(
+    'return data.timelessJewelLUTs[1] == nil, data.timelessJewelLUTs[11] ~= nil',
+    'true\ttrue',
+  );
+
+  await check(
+    'build.itemsTab.sockets[6230]:SetSelItemId(1); return data.timelessJewelLUTs[11] == nil, measure()',
+    'true\t60\t20\t20\t50\t-46\t-60\tCult of Chaos\t+14% to Chaos Resistance',
+  );
+
+  await check(
+    'build.itemsTab.sockets[6230]:SetSelItemId(11); return measure()',
+    '63\t26\t20\t85\t-60\t-60\tPath of the Savant\t+20 to Intelligence',
+  );
 }

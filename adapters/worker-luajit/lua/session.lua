@@ -55,10 +55,10 @@ local function readJewel(name)
         if title:gsub("%s+", "") == name then jewelType = index end
     end
     assert(jewelType and files["src/Modules/DataJewelFileLoader.lua"])
-    -- The largest Abyss tables cannot all stay resident under the worker limit.
-    if jewelType >= 7 then
-        for index = 7, 11 do data.timelessJewelLUTs[index] = nil end
-    end
+    -- Keep either the Legion tables or one large Abyss table. PoB reloads evicted
+    -- tables through this same verified loader when the player switches trees.
+    local first = jewelType >= 7 and 1 or 7
+    for index = first, #data.timelessJewelTypes do data.timelessJewelLUTs[index] = nil end
     collectgarbage()
     loadedJewel = true
     local bytes = readBinary(wire.jewel, name)
