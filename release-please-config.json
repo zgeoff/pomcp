@@ -1,0 +1,25 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "node",
+  "bump-minor-pre-major": true,
+  "include-component-in-tag": true,
+  "include-v-in-tag": false,
+  "tag-separator": "@",
+  "separate-pull-requests": false,
+  "group-pull-request-title-pattern": "chore${scope}: release${component} ${version}",
+  "bootstrap-sha": "3baa9ffdb3b6019336f32417963a9f27c4c89401",
+  "packages": {
+    ".": {
+      "component": "@zgeoff/pomcp",
+      "extra-files": [
+        { "type": "json", "path": "apps/cli/package.json", "jsonpath": "$.version" },
+        { "type": "json", "path": "packages/pomcp/package.json", "jsonpath": "$.version" },
+        {
+          "type": "json",
+          "path": "packages/pomcp/package.json",
+          "jsonpath": "$.optionalDependencies.*"
+        }
+      ]
+    }
+  }
+}

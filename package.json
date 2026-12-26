@@ -1,5 +1,6 @@
 {
   "name": "pomcp",
+  "version": "0.1.0",
   "private": true,
   "workspaces": {
     "packages": [
@@ -58,6 +59,7 @@
     "test:related": "rig related",
     "build": "bun scripts/binaries/pack.ts",
     "ci:artifacts": "bun scripts/binaries/check-artifacts.ts",
+    "ci:collect": "bun scripts/binaries/collect-artifacts.ts",
     "boundaries": "turbo boundaries"
   },
   "devDependencies": {

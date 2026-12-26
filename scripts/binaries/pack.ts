@@ -72,7 +72,9 @@ if (
 
 await writeFile(join(folder, 'package.json'), JSON.stringify(platformPackage, null, 2));
 
-for (const path of ['packages/pomcp', folder]) {
+const packages = Bun.argv.includes('--native-only') ? [folder] : ['packages/pomcp', folder];
+
+for (const path of packages) {
   await $`npm pack --ignore-scripts --pack-destination ${artifacts}`.cwd(path);
 }
 

@@ -10,5 +10,5 @@ compiler. On Windows, run the commands in an x64 Visual Studio developer shell.
    `bun run ci:artifacts` to test the archive and npm installation with temporary builds. Expect one
    verification line per installation.
 
-CI runs the same commands on both platforms and keeps the tested archive and npm tarballs with their
-SHA-256 checksums. CI doesn't release or publish them.
+CI tests one launcher on both platforms and keeps each archive and npm tarball with its SHA-256
+checksum. To enable publishing, follow the [release runbook](../runbooks/releasing.md).
