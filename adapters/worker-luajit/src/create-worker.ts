@@ -1,13 +1,10 @@
 import type { Answer, Request, Result, Worker } from '@pomcp/session';
 import type { Clock } from '@zgeoff/std';
-import engine from '../lua/engine.lua' with { type: 'text' };
-import reflection from '../lua/reflection.lua' with { type: 'text' };
-import session from '../lua/session.lua' with { type: 'text' };
 import { encodeHostFrame } from './encode-host-frame.ts';
 import { readJewel } from './installation/read-jewel.ts';
 import { message } from './message.ts';
-import { protocol } from './protocol.ts';
 import { readEngine } from './read-engine.ts';
+import { script } from './script.ts';
 import type { Installation } from './types.ts';
 
 interface Options {
@@ -17,13 +14,6 @@ interface Options {
   clock: Clock;
   timeoutMs: number;
 }
-
-const script = [
-  engine,
-  reflection,
-  `local schema = [==[${JSON.stringify(protocol)}]==]`,
-  session,
-].join('\n');
 
 export function createWorker(options: Options): Worker {
   let current: ReturnType<typeof start> | undefined;

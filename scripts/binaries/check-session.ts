@@ -287,7 +287,7 @@ export async function checkSession(
       await refused('return read("Data/TimelessJewelData/LethalPride.zip")', /unknown source/u);
 
       await check(
-        'return #search("NoSuchNameInPoB_12345"), #search("NoSuchNameInPoB_67890")',
+        'local first=#search("NoSuchNameInPoB_12345"); data.readLUT(1234,37078,1); return first,#search("NoSuchNameInPoB_67890")',
         '0\t0',
       );
 

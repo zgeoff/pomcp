@@ -46,16 +46,6 @@
       "version": 1,
       "kind": "error",
       "error": "stop"
-    },
-    {
-      "version": 1,
-      "kind": "tree",
-      "name": "src/TreeData/3_30/tree.lua"
-    },
-    {
-      "version": 1,
-      "kind": "jewel",
-      "name": "GloriousVanity"
     }
   ],
   "host": [
@@ -79,14 +69,26 @@
     {
       "version": 1,
       "error": "stop"
-    },
-    {
+    }
+  ],
+  "binary": {
+    "tree": {
       "version": 1,
-      "value": 51651890
+      "kind": "tree",
+      "name": "src/TreeData/3_30/tree.lua"
     },
-    {
+    "jewel": {
+      "version": 1,
+      "kind": "jewel",
+      "name": "GloriousVanity"
+    },
+    "size": {
+      "version": 1,
+      "value": 4
+    },
+    "missing": {
       "version": 1,
       "value": 0
     }
-  ]
+  }
 }

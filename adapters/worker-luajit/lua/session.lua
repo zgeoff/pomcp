@@ -32,11 +32,17 @@ local function readBinary(kind, name)
     return bytes
 end
 
-local treeCache = {}
+-- Reuse tree reads within one call, leaving room for a simultaneous Abyss lookup.
+local treeCache, cachedBytes = {}, 0
 setmetatable(files, { __index = function(_, path)
     if trees[path] then
-        treeCache[path] = treeCache[path] or readBinary(wire.tree, path)
-        return treeCache[path]
+        if treeCache[path] then return treeCache[path] end
+        local text = readBinary(wire.tree, path)
+        if cachedBytes + #text <= 32 * 1024 * 1024 then
+            treeCache[path] = text
+            cachedBytes = cachedBytes + #text
+        end
+        return text
     end
 end })
 
@@ -53,7 +59,6 @@ local function readJewel(name)
     if jewelType >= 7 then
         for index = 7, 11 do data.timelessJewelLUTs[index] = nil end
     end
-    treeCache = {}
     collectgarbage()
     loadedJewel = true
     local bytes = readBinary(wire.jewel, name)
@@ -216,7 +221,7 @@ for line in io.lines() do
     -- Startup can request tree bytes, so consume the first command before reading replies.
     if not engine.build then startEngine() end
     local success, result = pcall(execute, command)
-    treeCache = {}
+    treeCache, cachedBytes = {}, 0
     if loadedJewel then
         -- Glorious Vanity splits the original table into node strings during lookup.
         collectgarbage()
