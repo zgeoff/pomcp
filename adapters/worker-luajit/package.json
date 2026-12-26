@@ -1,0 +1,11 @@
+{
+  "name": "@pomcp/worker-luajit",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@pomcp/session": "workspace:*",
+    "fflate": "catalog:",
+    "zod": "catalog:"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./node_modules/@zgeoff/oxlint-config/oxlintrc.json"],
+  "env": { "node": true, "es2024": true },
+  "ignorePatterns": [".agents/**", ".claude/**", ".worktrees/**"],
+  "rules": {
+    "zgeoff/no-abbreviated-names": [
+      "error",
+      { "allowedKeys": [{ "key": "dir", "files": ["**/contract.ts", "**/create-cli-config.ts"] }] }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@pomcp/cli",
+  "private": true,
+  "type": "module",
+  "exports": "./src/main.ts",
+  "dependencies": {
+    "@modelcontextprotocol/server": "catalog:",
+    "@orpc/client": "catalog:",
+    "@orpc/contract": "catalog:",
+    "@orpc/mcp": "catalog:",
+    "@orpc/server": "catalog:",
+    "@pomcp/builds-local": "workspace:*",
+    "@pomcp/contract": "workspace:*",
+    "@pomcp/session": "workspace:*",
+    "@pomcp/worker-luajit": "workspace:*",
+    "@zgeoff/orpc-cli": "catalog:",
+    "gunshi": "catalog:",
+    "zod": "catalog:"
+  }
+}

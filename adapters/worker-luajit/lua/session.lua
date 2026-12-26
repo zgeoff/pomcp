@@ -1,0 +1,102 @@
+local json = assert(loadSource("runtime/lua/dkjson.lua"))()
+local function send(message)
+    message.version = 1
+    io.write(json.encode(message), "\n")
+    io.flush()
+end
+
+local function request(kind, name, text)
+    send({kind=kind, name=name, text=text})
+    local reply = assert(json.decode(assert(io.read("*l"))))
+    if reply.error then error(reply.error, 2) end
+    return reply.value
+end
+
+local pob = {}
+agent.pob = pob
+function pob.builds() return request("builds") end
+function pob.changed() return request("changed") end
+function pob.version() return engine.launch.versionNumber end
+
+local function active()
+    assert(not engine.launch.promptMsg, engine.launch.promptMsg)
+    local build = assert(agent.build, "open a build or call pob.new() first")
+    assert(build == engine.build and build.targetVersion and build.calcsTab, "open a compatible PoE2 build")
+    return build
+end
+
+local function openXML(xml)
+    agent.build = nil
+    engine.loadBuildFromXML(xml, "pomcp")
+    agent.build = engine.build
+    active()
+end
+
+function pob.open(name)
+    assert(type(name) == "string", "give a build name")
+    openXML(request("open", name))
+end
+function pob.reload() openXML(request("reload")) end
+function pob.new()
+    request("detach")
+    engine.newBuild()
+    agent.build = engine.build
+    active()
+end
+function pob.load(text)
+    assert(type(text) == "string", "give XML or a share code")
+    openXML(request("load", nil, text))
+end
+function pob.recalculate()
+    local build = active()
+    build.configTab:BuildModList()
+    build.buildFlag = true
+    engine.runCallback("OnFrame")
+    return active().calcsTab.mainOutput
+end
+function pob.export()
+    return assert(active():SaveDB("pomcp"))
+end
+function pob.propose(name, notes)
+    assert(type(name) == "string" and type(notes) == "string" and #notes <= 8192, "give a name and up to 8192 bytes of notes")
+    pob.recalculate()
+    local edit = active().notesTab.controls.edit
+    local original = edit.buf
+    edit.buf = original.."\n"..notes
+    local success, xml = pcall(pob.export)
+    edit.buf = original
+    if not success then error(xml) end
+    return request("propose", name, xml)
+end
+
+local lines, size
+local function emit(...)
+    local parts = {}
+    for index=1, select("#", ...) do
+        local value = select(index, ...)
+        local text = type(value) == "table" and json.encode(value) or tostring(value)
+        size = size + #text + 1
+        assert(size <= 2097152, "output exceeds 2 MiB, select fewer fields or use inspect")
+        parts[index] = text
+    end
+    if #parts > 0 then lines[#lines+1] = table.concat(parts, "\t") end
+end
+agent.print = emit
+
+local function execute(command)
+    lines, size = {}, 0
+    if command.build then pob.open(command.build) end
+    local chunk = assert(compile(command.code, "=experiment", agent))
+    emit(chunk())
+    return table.concat(lines, "\n")
+end
+
+for line in io.lines() do
+    local command = assert(json.decode(line))
+    local success, result = pcall(execute, command)
+    if success then
+        send({kind="result", output=result})
+    else
+        send({kind="error", error=tostring(result):sub(1,2048)})
+    end
+end

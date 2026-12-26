@@ -1,0 +1,39 @@
+export interface Refusal {
+  kind: 'refused';
+  message: string;
+}
+
+export interface Build {
+  kind: 'saved';
+  name: string;
+  xml: string;
+}
+
+export interface Builds {
+  list: () => string[] | Refusal;
+  open: (name: string) => Build | Refusal;
+  decode: (text: string) => string | Refusal;
+  propose: (source: Build, name: string, xml: string) => string | Refusal;
+}
+
+export type Request =
+  | { kind: 'open'; name: string }
+  | { kind: 'builds' | 'changed' | 'reload' | 'detach' }
+  | { kind: 'load'; text: string }
+  | { kind: 'propose'; name: string; text: string };
+
+export type Answer = { value: string | string[] | boolean } | { error: string };
+
+export type Result =
+  | { kind: 'result'; output: string }
+  | Refusal
+  | { kind: 'lost'; message: string };
+
+export interface Worker {
+  run: (
+    code: string,
+    build: string | undefined,
+    respond: (message: Request) => Answer,
+  ) => Promise<Result>;
+  stop: () => void;
+}

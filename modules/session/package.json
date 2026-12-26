@@ -1,0 +1,9 @@
+{
+  "name": "@pomcp/session",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "ts-pattern": "catalog:"
+  }
+}

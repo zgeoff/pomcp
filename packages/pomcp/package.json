@@ -1,0 +1,24 @@
+{
+  "name": "@zgeoff/pomcp",
+  "version": "0.1.0",
+  "description": "Experiment with saved Path of Building PoE2 builds from Lua and MCP.",
+  "homepage": "https://github.com/zgeoff/pomcp#readme",
+  "bugs": "https://github.com/zgeoff/pomcp/issues",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zgeoff/pomcp.git",
+    "directory": "packages/pomcp"
+  },
+  "bin": {
+    "pomcp": "bin/pomcp.js"
+  },
+  "files": [
+    "bin"
+  ],
+  "type": "module",
+  "optionalDependencies": {
+    "@zgeoff/pomcp-linux-x64": "0.1.0",
+    "@zgeoff/pomcp-win32-x64": "0.1.0"
+  }
+}
