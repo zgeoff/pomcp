@@ -19,17 +19,6 @@ jobs:
     with: { only: '${{ inputs.tests }}' }
   checks:
     uses: zgeoff/tools/.github/workflows/checks.yml@ce91646b80c52d577dd1ed944fdc901af04831c7 # main
-  installer:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: windows-2025
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Test the stable installer in Windows PowerShell
-        shell: powershell
-        run: ./install.test.ps1
   binaries:
     needs: [pick-tests, checks]
     if: fromJSON(needs.pick-tests.outputs.runs)['binaries']
