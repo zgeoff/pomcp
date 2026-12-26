@@ -15,7 +15,7 @@ export function resolveInstallation(
     return readInstallation(override, 'POMCP_POB_DIR');
   }
 
-  if (appData && isInstallationPath(appData, process.platform)) {
+  if (appData !== undefined && isInstallationPath(appData, process.platform)) {
     const first = join(appData, 'Path of Building Community');
     const second = join(appData, 'Path of Building Community (PoE2)');
 
@@ -31,7 +31,7 @@ export function resolveInstallation(
         };
       }
 
-      if (paths[0]) {
+      if (paths[0] !== undefined) {
         return readInstallation(paths[0], 'Windows default');
       }
     } catch {
