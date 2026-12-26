@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
+import { checkJewels } from './check-jewels.ts';
 import type { Release } from './types.ts';
 
 interface Fixture {
@@ -278,8 +279,23 @@ export async function checkSession(
     );
 
     if (release.game === 'PoE1') {
+      await check(
+        'return read("TreeData/3_30/tree.lua",1,1):match("automatically generated")',
+        'automatically generated',
+      );
+
+      await refused('return read("Data/TimelessJewelData/LethalPride.zip")', /unknown source/u);
+      await checkJewels(directory, check);
       await refused('pob.load((pob.export():gsub("3_30","9_99")))', /compatible build/u);
+      await request('tools/call', { name: 'pomcp_reset', arguments: {} });
+
+      const part = join(installation, 'Data', 'TimelessJewelData', 'GloriousVanity.zip.part1');
+      const missing = join(directory, 'part1');
+
+      await rename(part, missing);
+      await check('pob.open("Sample"); return pob.recalculate().Life', release.life);
       await refused('return pcall(data.readLUT,100,6,1)', /Timeless Jewel/u);
+      await rename(missing, part);
       await refused('return pob.version()', /Timeless Jewel/u);
     }
   } finally {

@@ -24,6 +24,73 @@ local function request(kind, name, text, generation)
     return reply[fields.value]
 end
 
+local function readBinary(kind, name)
+    local size = request(kind, name)
+    assert(size > 0)
+    local bytes = assert(io.read(size))
+    assert(#bytes == size)
+    return bytes
+end
+
+setmetatable(files, { __index = function(_, path)
+    if trees[path] then return readBinary(wire.tree, path) end
+end })
+
+local function readJewel(name)
+    local data = engine.data
+    local jewelType
+    for index, title in ipairs(data.timelessJewelTypes) do
+        if title:gsub("%s+", "") == name then jewelType = index end
+    end
+    assert(jewelType and files["src/Modules/DataJewelFileLoader.lua"])
+    -- The largest Abyss tables cannot all stay resident under the worker limit.
+    if jewelType >= 7 then
+        for index = 7, 11 do data.timelessJewelLUTs[index] = nil end
+    end
+    collectgarbage()
+    local bytes = readBinary(wire.jewel, name)
+    local size = #bytes
+    local seeds = data.timelessJewelSeedMax[jewelType] - data.timelessJewelSeedMin[jewelType] + 1
+    local nodes = data.nodeIDList
+    if jewelType == 1 then
+        local expected = nodes.size * seeds
+        for id, node in pairs(nodes) do
+            if type(id) == "number" then expected = expected + node.size end
+        end
+        assert(size == expected)
+    elseif jewelType < 7 then
+        assert(size == nodes.sizeNotable * seeds)
+    else
+        assert(bytes:sub(1, 4) == (jewelType == 11 and "ABYN" or "ABYS"))
+        assert(bytes:byte(5) == 1 and bytes:byte(6) == jewelType)
+    end
+    return bytes
+end
+
+-- Replace only file access. PoB's helpers decode the original bytes and apply seed rules.
+loaded["Modules.DataJewelFileLoader"] = function(name)
+    assert(not unsupported, unsupported)
+    local success, bytes = pcall(readJewel, name)
+    if success then return bytes end
+    unsupported = "Cannot load verified Timeless Jewel data for "..tostring(name):sub(1,80)..". Repair PoB, reset the session and reopen the build."
+    error(unsupported)
+end
+
+local function startEngine()
+    engine.dofile("HeadlessWrapper.lua")
+    assert(engine.build, engine.launch.promptMsg)
+    agent.new, agent.data = engine.new, engine.data
+    if engine.data.timelessJewelTypes then
+        -- PassiveSpec reports a missing lookup and continues with the original passive.
+        engine.ConPrintf = function(message)
+            if type(message) == "string" and message:match("^Missing LUT:") then
+                unsupported = "Missing Timeless Jewel lookup. Check the seed and tree version, then reset the session."
+                error(unsupported)
+            end
+        end
+    end
+end
+
 local pob = {}
 agent.pob = pob
 function pob.builds() return request(kinds.builds) end
@@ -108,6 +175,8 @@ end
 
 for line in io.lines() do
     local command = decode(line)
+    -- Startup can request tree bytes, so consume the first command before reading replies.
+    if not engine.build then startEngine() end
     local success, result = pcall(execute, command)
     if unsupported then
         send({kind=wire.error, error=unsupported})

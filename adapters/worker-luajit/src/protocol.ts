@@ -7,6 +7,8 @@ export const protocol = {
   result: 'result',
   error: 'error',
   simple: ['builds', 'changed', 'reload', 'detach', 'capture'],
+  jewel: 'jewel',
+  tree: 'tree',
   open: 'open',
   load: 'load',
   propose: 'propose',

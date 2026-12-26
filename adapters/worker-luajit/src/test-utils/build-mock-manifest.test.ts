@@ -8,6 +8,7 @@ test('it builds a release manifest with the supplied version and source hashes',
   expect(parseManifest(manifest.xml)).toStrictEqual({
     game: 'PoE2',
     version: '3.2.1',
+    jewels: new Map(),
     files: new Map(manifest.names.map((name) => [name, Bun.SHA1.hash('return true\r\n', 'hex')])),
   });
 });
@@ -18,6 +19,7 @@ test('it builds a default PoE2 manifest', () => {
   expect(parseManifest(manifest.xml)).toStrictEqual({
     game: 'PoE2',
     version: '1.2.3',
+    jewels: new Map(),
     files: new Map(manifest.names.map((name) => [name, manifest.hash])),
   });
 });
@@ -28,6 +30,7 @@ test('it includes the PoE1 data file in the manifest', () => {
   expect(parseManifest(manifest.xml)).toStrictEqual({
     game: 'PoE1',
     version: '2.69.1',
+    jewels: new Map(),
     files: new Map(manifest.names.map((name) => [name, manifest.hash])),
   });
 });

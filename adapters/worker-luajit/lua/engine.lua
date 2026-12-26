@@ -1,9 +1,13 @@
-local files = {}
+local files, trees = {}, {}
 while true do
     local header = assert(io.read("*l"))
     if header == "end" then break end
-    local size, path = header:match("^(%d+) (.+)$")
-    files[path] = size == "0" and "" or assert(io.read(tonumber(size)))
+    local size, path = header:match("^(%w+) (.+)$")
+    if size == "tree" then
+        trees[path] = true
+    else
+        files[path] = size == "0" and "" or assert(io.read(tonumber(size)))
+    end
 end
 
 local function compile(text, name, env)
@@ -45,7 +49,7 @@ engine.io = {
         if mode ~= "r" and mode ~= "rb" then return nil, "read only" end
         -- PoB can continue without its compressed jewel tables and omit passive changes.
         if path:find("Data/TimelessJewelData/", 1, true) then
-            unsupported = "Timeless Jewel lookups are unsupported. Reset the session and use desktop PoB for this build."
+            unsupported = "Unsupported Timeless Jewel loader. Update PoB and reset the session."
             error(unsupported)
         end
         local text = files["src/"..path] or (path == "../manifest.xml" and files["manifest.xml"])
@@ -78,7 +82,3 @@ function engine.require(name)
     end
     error("unavailable module: "..name)
 end
-
-engine.dofile("HeadlessWrapper.lua")
-assert(engine.build, engine.launch.promptMsg)
-agent.new, agent.data = engine.new, engine.data

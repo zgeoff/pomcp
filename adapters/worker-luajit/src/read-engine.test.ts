@@ -31,6 +31,8 @@ test('it checks LF sources against the updater’s CRLF hashes', () => {
   expect(readEngine(ctx.installation)).toStrictEqual({
     kind: 'ready',
     version: '2.3.4',
+    jewels: new Map(),
+    trees: new Map(),
     sources: expect.any(Array),
   });
 });
