@@ -1,10 +1,43 @@
 name: Binaries
 on:
   workflow_call:
+    outputs:
+      mode:
+        value: ${{ jobs.collect.outputs.mode }}
+      version:
+        value: ${{ jobs.collect.outputs.version }}
+      bundle:
+        value: ${{ jobs.collect.outputs.bundle }}
+      sha256sums:
+        value: ${{ jobs.collect.outputs.sha256sums }}
+      native:
+        value: ${{ jobs.collect.outputs.native }}
+      wrapper:
+        value: ${{ jobs.collect.outputs.wrapper }}
 permissions:
   contents: read
 jobs:
+  wrapper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      artifact: wrapper-${{ github.sha }}-${{ github.run_attempt }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pack one launcher for both platforms
+        working-directory: packages/pomcp
+        run: npm pack --ignore-scripts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wrapper-${{ github.sha }}-${{ github.run_attempt }}
+          path: packages/pomcp/*.tgz
+          if-no-files-found: error
+
   binaries:
+    needs: wrapper
     strategy:
       fail-fast: false
       matrix:
@@ -30,8 +63,12 @@ jobs:
           arch: x64
       - name: Install
         run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.wrapper.outputs.artifact }}
+          path: dist/artifacts
       - name: Compile and pack
-        run: bun run build
+        run: bun run build --native-only
       - name: Verify installed tarballs and extracted archive
         run: bun run --silent ci:artifacts
       - name: Keep tested packages and archive
@@ -39,5 +76,57 @@ jobs:
         with:
           name: pomcp-${{ matrix.os }}-${{ github.sha }}
           path: dist/artifacts/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  collect:
+    needs: binaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+      bundle: ${{ github.sha }}-${{ github.run_attempt }}
+      version: ${{ steps.collect.outputs.version }}
+      sha256sums: ${{ steps.collect.outputs.sha256sums }}
+      native: ${{ steps.collect.outputs.native }}
+      wrapper: ${{ steps.collect.outputs.wrapper }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: ''
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+          no-cache: true
+      - name: Check whether this commit can release
+        if: github.event_name == 'push'
+        id: mode
+        run: bun run --silent ci:release-mode
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pomcp-ubuntu-24.04-${{ github.sha }}
+          path: dist/linux-x64
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pomcp-windows-2025-${{ github.sha }}
+          path: dist/win32-x64
+      - name: Check both installations and collect the tested files
+        id: collect
+        run: bun run --silent ci:collect
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assets-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist/assets
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist/npm
           if-no-files-found: error
           compression-level: 0
