@@ -330,7 +330,7 @@ Historic]])
       await rename(missing, part);
       await refused('return pob.version()', /Timeless Jewel/u);
       await request('tools/call', { name: 'pomcp_reset', arguments: {} });
-      await checkRepeatedOpens(directory, check);
+      await checkRepeatedOpens(directory, output);
     }
   } finally {
     await child.stdin.end();

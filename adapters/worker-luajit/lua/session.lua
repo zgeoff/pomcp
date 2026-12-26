@@ -127,6 +127,16 @@ local function startEngine()
     assert(engine.build, engine.launch.promptMsg)
     agent.new, agent.data = engine.new, engine.data
     if engine.data.timelessJewelTypes then
+        -- Parsing several historical trees in a row can leave too little
+        -- contiguous space for a later Abyss table, even after collection.
+        local main = engine.launch.main
+        if main and main.LoadTree then
+            local loadTree = main.LoadTree
+            function main:LoadTree(version, ...)
+                if not self.tree[version] then collectgarbage() end
+                return loadTree(self, version, ...)
+            end
+        end
         if engine.data.readLUT then engine.data.readLUT = checkedLookup(engine.data.readLUT) end
         if engine.data.readAbyssJewelLUT then
             engine.data.readAbyssJewelLUT = checkedLookup(engine.data.readAbyssJewelLUT)
