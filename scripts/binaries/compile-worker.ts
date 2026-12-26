@@ -66,7 +66,8 @@ async function download(repo: string, revision: string, checksum: string) {
     await Bun.write(archive, response);
   }
 
-  const bytes = await file.bytes();
+  // The pre-download BunFile caches the missing file's size.
+  const bytes = await Bun.file(archive).bytes();
 
   if (Bun.SHA256.hash(bytes, 'hex') !== checksum) {
     throw new Error(`Checksum mismatch for ${repo}`);
