@@ -4,7 +4,11 @@ import { SaxesParser } from 'saxes';
 const foulborn = 'Data/ModFoulbornMap.jsonc';
 const folders = ['Modules/', 'Classes/', 'Data/', 'TreeData/', 'lua/'];
 
+const jewelArchive =
+  /^Data\/TimelessJewelData\/(?:GloriousVanity|LethalPride|BrutalRestraint|MilitantFaith|ElegantHubris|HeroicTragedy|Abyss(?:Tecrod|Ulaman|Kurgal|Amanamu|Zorath))\.zip(?:\.part\d+)?$/u;
+
 export function parseManifest(text: string) {
+  const jewels = new Map<string, string | null>();
   const files = new Map<string, string>();
 
   let version: string | undefined;
@@ -50,20 +54,34 @@ export function parseManifest(text: string) {
       const path = attributes['name'];
       const hash = attributes['sha1'];
 
-      if (path === foulborn || path?.endsWith('.lua') === true) {
-        if (
-          !isSource(path) ||
-          files.has(path) ||
-          hash === undefined ||
-          !/^[a-f0-9]{40}$/u.test(hash)
-        ) {
-          valid = false;
-
-          return;
-        }
-
-        files.set(path, hash);
+      if (path === undefined) {
+        return;
       }
+
+      const jewel = jewelArchive.test(path);
+
+      if (!jewel && path !== foulborn && !path.endsWith('.lua')) {
+        return;
+      }
+
+      const verified = hash !== undefined && /^[a-f0-9]{40}$/u.test(hash);
+
+      if (jewel) {
+        // Keep a bad entry so it cannot turn a split archive into a shorter valid one.
+        const checksum = verified && isSource(path) && !jewels.has(path) ? hash : null;
+
+        jewels.set(path, checksum);
+
+        return;
+      }
+
+      if (!isSource(path) || files.has(path) || !verified) {
+        valid = false;
+
+        return;
+      }
+
+      files.set(path, hash);
     }
   });
 
@@ -75,6 +93,7 @@ export function parseManifest(text: string) {
 
   if (
     !valid ||
+    jewels.size > 11 * 8 ||
     !hasDefault ||
     game === undefined ||
     (game === 'PoE2' && files.has(foulborn)) ||
@@ -88,7 +107,11 @@ export function parseManifest(text: string) {
     return null;
   }
 
-  return { game, version, files };
+  if (game !== 'PoE1') {
+    jewels.clear();
+  }
+
+  return { game, version, files, jewels };
 }
 
 const upstream = 'https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding';

@@ -24,3 +24,21 @@ test('it sends the host examples expected by Lua', () => {
 
   expect(outgoing).toStrictEqual(frames.host.map((frame) => JSON.stringify(frame)));
 });
+
+test('it exchanges tree and jewel requests with byte counts or zero for a missing file', () => {
+  const binary = frames.binary;
+
+  const actual: unknown = {
+    tree: message.parse(binary.tree),
+    jewel: message.parse(binary.jewel),
+    size: encodeHostFrame({ value: 4 }),
+    missing: encodeHostFrame({ value: 0 }),
+  };
+
+  expect(actual).toStrictEqual({
+    tree: binary.tree,
+    jewel: binary.jewel,
+    size: JSON.stringify(binary.size),
+    missing: JSON.stringify(binary.missing),
+  });
+});

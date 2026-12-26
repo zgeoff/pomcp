@@ -3,6 +3,7 @@ import { checkWorker } from '@pomcp/session/test-utils/check-worker';
 import { systemClock } from '@zgeoff/std';
 import { createWorker } from '../create-worker.ts';
 import frames from '../frames.json';
+import { checkBinaryFrames } from './check-binary-frames.ts';
 
 const [executable, folder, original] = process.argv.slice(2);
 
@@ -52,3 +53,5 @@ for (const frame of frames.worker) {
     assert.ok(received.has(frame.kind));
   }
 }
+
+await checkBinaryFrames(executable, folder);

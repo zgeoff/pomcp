@@ -1,12 +1,10 @@
 import type { Answer, Request, Result, Worker } from '@pomcp/session';
 import type { Clock } from '@zgeoff/std';
-import engine from '../lua/engine.lua' with { type: 'text' };
-import reflection from '../lua/reflection.lua' with { type: 'text' };
-import session from '../lua/session.lua' with { type: 'text' };
 import { encodeHostFrame } from './encode-host-frame.ts';
+import { readJewel } from './installation/read-jewel.ts';
 import { message } from './message.ts';
-import { protocol } from './protocol.ts';
 import { readEngine } from './read-engine.ts';
+import { script } from './script.ts';
 import type { Installation } from './types.ts';
 
 interface Options {
@@ -16,13 +14,6 @@ interface Options {
   clock: Clock;
   timeoutMs: number;
 }
-
-const script = [
-  engine,
-  reflection,
-  `local schema = [==[${JSON.stringify(protocol)}]==]`,
-  session,
-].join('\n');
 
 export function createWorker(options: Options): Worker {
   let current: ReturnType<typeof start> | undefined;
@@ -54,7 +45,7 @@ export function createWorker(options: Options): Worker {
             return snapshot;
           }
 
-          const started = start(options, snapshot.version);
+          const started = start(options, snapshot.version, snapshot.jewels, snapshot.trees);
 
           current = started;
           active = started;
@@ -114,7 +105,12 @@ export function createWorker(options: Options): Worker {
   };
 }
 
-function start(options: Options, version: string) {
+function start(
+  options: Options,
+  version: string,
+  jewels: ReadonlyMap<string, string | null>,
+  trees: ReadonlyMap<string, () => Buffer>,
+) {
   const child = options.spawn([options.executable, String(process.pid)], {
     env: {},
     stdin: 'pipe',
@@ -125,6 +121,9 @@ function start(options: Options, version: string) {
   return {
     child,
     version,
+    jewels,
+    trees,
+    folder: options.installation.path,
     game: options.installation.game,
     controller: new AbortController(),
     reader: child.stdout.getReader(),
@@ -157,6 +156,26 @@ async function run(
     const signal = worker.controller.signal;
 
     signal.throwIfAborted();
+
+    if (frame.kind === 'jewel' || frame.kind === 'tree') {
+      const table =
+        frame.kind === 'tree'
+          ? worker.trees.get(frame.name)?.()
+          : readJewel(worker.folder, worker.jewels, frame.name);
+
+      await worker.child.stdin.write(`${encodeHostFrame({ value: table?.length ?? 0 })}\n`);
+
+      if (table) {
+        const chunkBytes = 1024 * 1024;
+
+        for (let offset = 0; offset < table.length; offset += chunkBytes) {
+          await worker.child.stdin.write(table.subarray(offset, offset + chunkBytes));
+          await worker.child.stdin.flush();
+        }
+      }
+
+      continue;
+    }
 
     const response = await respond(frame, signal);
 

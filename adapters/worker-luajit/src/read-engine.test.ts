@@ -31,6 +31,8 @@ test('it checks LF sources against the updater’s CRLF hashes', () => {
   expect(readEngine(ctx.installation)).toStrictEqual({
     kind: 'ready',
     version: '2.3.4',
+    jewels: new Map(),
+    trees: new Map(),
     sources: expect.any(Array),
   });
 });
@@ -125,4 +127,18 @@ test('it checks the PoE1 foulborn data before starting', () => {
     kind: 'refused',
     message: expect.stringContaining('ModFoulbornMap.jsonc'),
   });
+});
+
+test('it retains verified PoE1 tree bytes when the installation changes', () => {
+  const ctx = setupTest();
+
+  seedInstallation(ctx.folder, '2.69.1', 'PoE1');
+
+  const snapshot = readEngine({ ...ctx.installation, game: 'PoE1' });
+
+  writeFileSync(join(ctx.folder, 'TreeData/3_30/tree.lua'), 'changed');
+
+  expect(
+    snapshot.kind === 'ready' && snapshot.trees.get('src/TreeData/3_30/tree.lua')?.(),
+  ).toStrictEqual(Buffer.from('return true\n'));
 });

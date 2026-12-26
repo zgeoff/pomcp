@@ -1,3 +1,4 @@
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import type { Refusal } from '@pomcp/session';
 import headless from '../lua/headless.lua' with { type: 'text' };
 import { readManifest } from './installation/read-manifest.ts';
@@ -22,13 +23,21 @@ export function readEngine(installation: Installation) {
   const manifest = parsed.manifest;
 
   try {
+    const trees = new Map<string, () => Buffer>();
+
     const chunks: Buffer[] = [];
 
     // PoE1 v2.69.1 needs 197 MiB for all 43 tree versions and the shared data.
     let remaining = (parsed.game === 'PoE1' ? 256 : 96) * 1024 * 1024;
 
     const add = (name: string, data: Buffer) => {
-      chunks.push(Buffer.from(`${data.length} ${name}\n`), data);
+      // Keeping all tree sources in Lua leaves too little room for the jewel tables.
+      if (game === 'PoE1' && name.startsWith('src/TreeData/')) {
+        trees.set(name, makeTreeReader(data));
+        chunks.push(Buffer.from(`tree ${name}\n`));
+      } else {
+        chunks.push(Buffer.from(`${data.length} ${name}\n`), data);
+      }
 
       remaining -= data.length;
     };
@@ -56,7 +65,13 @@ export function readEngine(installation: Installation) {
 
     chunks.push(Buffer.from('end\n'));
 
-    return { kind: 'ready' as const, version: parsed.version, sources: chunks };
+    return {
+      kind: 'ready' as const,
+      version: parsed.version,
+      sources: chunks,
+      jewels: parsed.jewels,
+      trees,
+    };
   } catch {
     return refuse(
       `Cannot read ${game} files in ${folder}. Finish the PoB update or repair the installation.`,
@@ -66,6 +81,13 @@ export function readEngine(installation: Installation) {
 
 function refuse(message: string): Refusal {
   return { kind: 'refused', message };
+}
+
+function makeTreeReader(data: Buffer) {
+  const maxOutputLength = data.length;
+  const snapshot = deflateRawSync(data, { level: 1 });
+
+  return () => inflateRawSync(snapshot, { maxOutputLength });
 }
 
 function hasChecksum(data: Buffer, hash: string) {

@@ -78,8 +78,8 @@ you reach either limit.
 
 ## Isolation and recovery
 
-The server starts one LuaJIT worker on demand. Bun passes only source data and JSON over pipes. The
-worker accepts only Lua source text from the agent. The agent's code has no access to OS, native
+The server starts one LuaJIT worker on demand. Bun passes verified PoB files and JSON over pipes.
+The worker accepts only Lua source text from the agent. The agent's code has no access to OS, native
 module, debug, network or filesystem APIs. PoB sees a virtual source tree. The worker has FFI
 disabled and a 640 MiB process limit. Language-level isolation cannot contain a native interpreter
 defect or a local process racing filesystem checks. Use trusted local folders without symlinks or
@@ -91,6 +91,14 @@ selected fields from cyclic or large objects. A timeout or worker exit clears me
 error, earlier mutations can persist. Call `pomcp_reset` with `{}` to discard the session, then
 reopen the build.
 
-Headless calculations omit rendering, accounts, trade and pricing. Use desktop PoB for builds that
-need Timeless Jewel lookups. The worker refuses those calculations because it cannot read the
-compressed jewel tables. Call `pomcp_reset` before opening another build.
+Headless calculations omit rendering, accounts, trade and pricing.
+
+## PoE 1 Timeless Jewels
+
+To calculate how a Timeless Jewel or Historic Abyss jewel affects passives, open a build that uses
+one. When PoB needs a lookup table, pomcp checks the local `.zip` file or its numbered `.zip.partN`
+files against the manifest from session startup. It ignores cached `.bin` files and never writes to
+the installation.
+
+If pomcp cannot verify or load a required table, it refuses results and proposals for that session.
+Finish the PoB update or repair the installation. Call `pomcp_reset` and reopen the build.

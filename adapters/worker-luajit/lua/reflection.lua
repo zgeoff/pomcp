@@ -23,6 +23,7 @@ local function source(fn)
 end
 
 local paths = {}
+for path in pairs(trees) do paths[#paths+1] = path end
 for path in pairs(files) do
     if path:match("%.lua$") then paths[#paths+1] = path end
 end
