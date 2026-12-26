@@ -69,6 +69,11 @@ jobs:
           path: dist/artifacts
       - name: Compile and pack
         run: bun run build --native-only
+      - name: Download the portable PoE1 test fixture
+        shell: bash
+        run:
+          curl -fsSL --retry 3 -o dist/poe1.zip
+          https://github.com/PathOfBuildingCommunity/PathOfBuilding/releases/download/v2.69.1/PathOfBuildingCommunity-Portable.zip
       - name: Download the portable PoB2 test fixture
         shell: bash
         run:

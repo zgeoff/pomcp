@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { checkBuilds } from '@pomcp/session/test-utils/check-builds';
 import { createBuilds } from './create-builds.ts';
 
@@ -21,7 +22,7 @@ function setupTest() {
     rmSync(root, { recursive: true, force: true });
   });
 
-  return { root, builds: createBuilds(root) };
+  return { root, builds: createBuilds(root, 'PoE2') };
 }
 
 test('it distinguishes duplicate names and excludes the proposal tree', async () => {
@@ -198,4 +199,49 @@ test('it supports the saved builds contract', async () => {
   writeFileSync(join(ctx.root, 'Sample.xml'), '<PathOfBuilding2><Build/></PathOfBuilding2>');
 
   await checkBuilds(ctx.builds);
+});
+
+test.each([
+  ['PoE1', 'PathOfBuilding', 'PathOfBuilding2'],
+  ['PoE2', 'PathOfBuilding2', 'PathOfBuilding'],
+] as const)('it lists only %s saves in a shared folder', async (game, root, other) => {
+  const ctx = setupTest();
+
+  writeFileSync(join(ctx.root, 'Mine.xml'), `<${root}><Build/></${root}>`);
+  writeFileSync(join(ctx.root, 'Other.xml'), `<${other}><Build/></${other}>`);
+
+  const names = await createBuilds(ctx.root, game).list();
+
+  expect(names).toStrictEqual(['Mine']);
+});
+
+test.each([
+  ['PoE1', 'PathOfBuilding2'],
+  ['PoE2', 'PathOfBuilding'],
+] as const)('it refuses another game’s share code for %s', (game, other) => {
+  const ctx = setupTest();
+  const share = deflateSync(`<${other}><Build/></${other}>`).toString('base64url');
+
+  expect(createBuilds(ctx.root, game).decode(share)).toMatchObject({
+    kind: 'refused',
+    message: expect.stringContaining(game),
+  });
+});
+
+test('it refuses PoE2 XML as a proposal for a PoE1 original', () => {
+  const ctx = setupTest();
+  const first = createBuilds(ctx.root, 'PoE1');
+
+  writeFileSync(join(ctx.root, 'Mine.xml'), '<PathOfBuilding><Build/></PathOfBuilding>');
+
+  const source = first.read('Mine');
+
+  assert.ok(source.kind === 'saved');
+
+  expect(
+    first.propose(source, 'Wrong', '<PathOfBuilding2><Build/></PathOfBuilding2>'),
+  ).toMatchObject({
+    kind: 'refused',
+    message: expect.stringContaining('PoE1'),
+  });
 });

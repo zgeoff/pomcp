@@ -1,7 +1,7 @@
 # Compare a ring
 
-Save your original character in Path of Building for PoE2. The agent works on that saved copy in
-memory. You decide whether to use its proposal in PoB.
+Save your original character in Path of Building for PoE 1 or PoE 2. The agent works on that saved
+copy in memory. You decide whether to use its proposal in PoB.
 
 1. Run `pomcp builds` to find the saved name. If a name occurs twice, use the full name from the
    list, including any folder prefix.

@@ -1,36 +1,31 @@
-import { lstatSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
 import type { Refusal } from '@pomcp/session';
 import headless from '../lua/headless.lua' with { type: 'text' };
-import { isInstallationPath } from './is-installation-path.ts';
-import { parseManifest } from './parse-manifest.ts';
+import { readManifest } from './installation/read-manifest.ts';
+import { readSource } from './installation/read-source.ts';
 import type { Installation } from './types.ts';
 
-const guidance =
-  'Install Path of Building Community (PoE2) or set POMCP_POB_DIR to its absolute local folder containing manifest.xml.';
-
 export function readEngine(installation: Installation) {
-  const path = installation.path;
-  const reason = installation.reason;
+  const folder = installation.path;
+  const game = installation.game;
+  const parsed = readManifest(folder, installation.reason);
 
-  if (path === undefined || !isInstallationPath(path, process.platform)) {
-    const message = path === undefined ? guidance : `Invalid ${reason} path. ${guidance}`;
-
-    return refuse(message);
+  if (parsed.kind === 'refused') {
+    return parsed;
   }
 
-  const folder = resolve(path);
+  if (parsed.game !== game) {
+    return refuse(
+      `Expected ${game} in ${folder}. Restore that installation or restart pomcp with POMCP_POB_DIR.`,
+    );
+  }
+
+  const manifest = parsed.manifest;
 
   try {
-    const manifest = readFile(folder, 'manifest.xml', 2 * 1024 * 1024);
-    const parsed = parseManifest(manifest?.toString('utf8') ?? '');
-
-    if (manifest === null || parsed === null) {
-      return refuse(`Invalid PoB2 manifest in ${folder} (${reason}). ${guidance}`);
-    }
-
     const chunks: Buffer[] = [];
-    let remaining = 96 * 1024 * 1024;
+
+    // PoE1 v2.69.1 needs 197 MiB for all 43 tree versions and the shared data.
+    let remaining = (parsed.game === 'PoE1' ? 256 : 96) * 1024 * 1024;
 
     const add = (name: string, data: Buffer) => {
       chunks.push(Buffer.from(`${data.length} ${name}\n`), data);
@@ -42,7 +37,7 @@ export function readEngine(installation: Installation) {
     add('src/HeadlessWrapper.lua', Buffer.from(headless));
 
     for (const [name, hash] of parsed.files) {
-      const data = readFile(folder, name, remaining);
+      const data = readSource(folder, name, remaining);
 
       if (!data || !hasChecksum(data, hash)) {
         return refuse(
@@ -55,49 +50,22 @@ export function readEngine(installation: Installation) {
       add(location, data);
     }
 
-    if (readFile(folder, 'manifest.xml', manifest.length)?.equals(manifest) !== true) {
+    if (readSource(folder, 'manifest.xml', manifest.length)?.equals(manifest) !== true) {
       return refuse('PoB changed during startup. Finish the update and retry.');
     }
 
     chunks.push(Buffer.from('end\n'));
 
-    return { kind: 'ready' as const, version: parsed.version, sources: Buffer.concat(chunks) };
+    return { kind: 'ready' as const, version: parsed.version, sources: chunks };
   } catch {
-    return refuse(`Cannot read PoB2 in ${folder} (${reason}). Finish any update. ${guidance}`);
+    return refuse(
+      `Cannot read ${game} files in ${folder}. Finish the PoB update or repair the installation.`,
+    );
   }
 }
 
 function refuse(message: string): Refusal {
   return { kind: 'refused', message };
-}
-
-function readFile(folder: string, name: string, limit: number) {
-  const parts = name.split('/');
-  const file = parts.pop();
-  let directory = folder;
-
-  for (const part of parts) {
-    if (!lstatSync(directory).isDirectory()) {
-      return null;
-    }
-
-    directory = join(directory, part);
-  }
-
-  if (file === undefined || !lstatSync(directory).isDirectory()) {
-    return null;
-  }
-
-  const path = join(directory, file);
-  const info = lstatSync(path);
-
-  if (!info.isFile() || info.nlink !== 1 || info.size > limit) {
-    return null;
-  }
-
-  const bytes = readFileSync(path);
-
-  return bytes.length === info.size ? bytes : null;
 }
 
 function hasChecksum(data: Buffer, hash: string) {

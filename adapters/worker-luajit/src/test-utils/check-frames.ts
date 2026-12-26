@@ -12,7 +12,7 @@ const xml = await Bun.file(original).text();
 
 const worker = createWorker({
   executable,
-  installation: { path: folder, reason: 'POMCP_POB_DIR' },
+  installation: { kind: 'selected', game: 'PoE2', path: folder, reason: 'POMCP_POB_DIR' },
   clock: systemClock,
   spawn: Bun.spawn,
   timeoutMs: 15_000,

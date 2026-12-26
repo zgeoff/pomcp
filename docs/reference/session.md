@@ -6,34 +6,45 @@ Review changes in stock PoB before using them.
 
 ## Setup and discovery
 
-On Windows, pomcp looks in `%APPDATA%\Path of Building Community (PoE2)`. For a portable copy, a
-custom installation, Wine or Linux, set `POMCP_POB_DIR` to the absolute local path of the folder
-containing `manifest.xml` and `Launch.lua`. Set `POMCP_POB_DIR` in your MCP client's environment
-too.
+On Windows, pomcp uses the only default PoB installation it finds. If both folders exist, choose one
+with `POMCP_POB_DIR`, even if one copy needs repair.
+
+| Game  | Windows installation                          | Folder under Documents    |
+| ----- | --------------------------------------------- | ------------------------- |
+| PoE 1 | `%APPDATA%\Path of Building Community`        | `Path of Building`        |
+| PoE 2 | `%APPDATA%\Path of Building Community (PoE2)` | `Path of Building (PoE2)` |
+
+For portable copies, custom paths, Wine or Linux, set `POMCP_POB_DIR` to the absolute path of the
+local folder containing `manifest.xml` and `Launch.lua`. To select PoE 1 in PowerShell, run
 
 ```powershell
-$env:POMCP_POB_DIR = 'D:\Tools\PoB2'
+$env:POMCP_POB_DIR = "$env:APPDATA\Path of Building Community"
 ```
+
+For a portable PoE 2 copy on Linux, use its extracted folder.
 
 ```sh
 export POMCP_POB_DIR="$HOME/PoB2"
 ```
 
-Run `pomcp doctor --human` to see the installation path, how pomcp selected it and the PoB version.
-An invalid `POMCP_POB_DIR` stops the check.
+Run `pomcp doctor --human` to check the game, PoB version, installation and Builds folder. Choose a
+trusted installation because pomcp runs its Lua code. pomcp identifies the game from the manifest
+and checks the source files before starting the worker. If the check fails, repair the selected
+installation. pomcp never downloads missing files or tries a different installation.
 
-Choose a PoB installation you trust because the worker runs its Lua code and reads its data. The
-manifest check detects incomplete updates. pomcp ships MIT-licensed headless support without game
-data or images.
+Set `POMCP_POB_DIR` in your MCP client too. Restart the server to change games. After you update the
+selected PoB installation, call `pomcp_reset` and reopen your build. Until reset or exit, the worker
+keeps the copy it loaded. Each `pomcp run` starts fresh. JSON results for `pomcp run` and
+`pomcp_execute` include the game in `game` and the installed version in `pob`.
 
-Each `pomcp run` loads the PoB files again. An MCP worker keeps the files it loaded until it stops.
-After a PoB update, call `pomcp_reset` and reopen your build. The JSON results of `pomcp run` and
-`pomcp_execute` include the PoB version in `pob`.
+With `installed.cfg`, pomcp looks for the game's `Settings.xml` under Documents, then OneDrive
+Documents. A portable copy keeps settings in the installation folder. pomcp uses `Misc.buildPath` or
+the adjacent `Builds` folder. To select another local Builds folder, pass `--dir` to `builds`,
+`run`, `mcp` or `doctor`. `--dir` changes only where pomcp looks for saves and writes proposals.
+`pomcp doctor` reports a null build count for an unavailable folder.
 
-By default pomcp looks for `Documents/Path of Building (PoE2)/Settings.xml` under your home, then
-under OneDrive. It reads `Misc.buildPath` or uses the adjacent `Builds` folder. For portable
-installs, Wine or a redirected Documents folder, pass `--dir` followed by the local Builds path to
-`builds`, `run`, `mcp` or `doctor`. The doctor reports a null build count for an unavailable folder.
+Only saves for the selected game appear in the list. XML and share codes must match that game. pomcp
+never converts saves.
 
 ## Experiments
 
@@ -47,7 +58,7 @@ Add `--human` for plain text.
 | `pob.builds()`, `pob.open(name)`    | List saved names, then open one as `build`                                     |
 | `pob.new()`, `pob.load(text)`       | Start fresh or load XML or a compressed share code without a file association  |
 | `pob.changed()`, `pob.reload()`     | Check the saved original for changes or discard edits and reread it            |
-| `pob.recalculate()`, `pob.export()` | Recompute the main output or return PoE2 XML                                   |
+| `pob.recalculate()`, `pob.export()` | Recompute the main output or return the game’s XML                             |
 | `pob.propose(name, notes)`          | Append notes to a variant under `Builds/pomcp/<original>/` and return its path |
 | `inspect(value)`, `source(fn)`      | Show fields or a function's definition with preceding annotations              |
 | `search(pattern)`                   | Find up to 24 matches for a Lua pattern in the loaded source                   |
@@ -79,5 +90,6 @@ selected fields from cyclic or large objects. A timeout or worker exit clears me
 error, earlier mutations can persist. Call `pomcp_reset` with `{}` to discard the session, then
 reopen the build.
 
-Headless calculations omit rendering and online functions. This version has no account, trade,
-pricing or PoE1 support.
+Headless calculations omit rendering, accounts, trade and pricing. Use desktop PoB for builds that
+need Timeless Jewel lookups. The worker refuses those calculations because it cannot read the
+compressed jewel tables. Call `pomcp_reset` before opening another build.

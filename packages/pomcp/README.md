@@ -12,14 +12,15 @@
   </p>
 </div>
 
-**pomcp** (Path of MCP) lets your agent test changes to a saved Path of Building PoE2 character on
-your PC.
+**pomcp** (Path of MCP) lets your agent test changes to a saved Path of Building character in PoE 1
+or PoE 2.
 
 ## Install
 
-Install Path of Building Community for PoE2 on Windows or Linux x64. If you use a portable copy,
-Wine or Linux, [set `POMCP_POB_DIR`](../../docs/reference/session.md#setup-and-discovery) to the
-installation folder.
+Install Path of Building Community for your game on Windows or Linux x64. If you installed PoB for
+both games, [set `POMCP_POB_DIR`](../../docs/reference/session.md#setup-and-discovery) to the
+installation folder you want to use. Use the same setting for portable copies, custom paths, Wine or
+Linux.
 
 Use Node.js 22 or later and keep optional dependencies enabled.
 

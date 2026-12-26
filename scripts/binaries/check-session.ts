@@ -2,13 +2,23 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
+import type { Release } from './types.ts';
+
+interface Fixture {
+  xml: string;
+  release: Release;
+  other: string;
+}
 
 export async function checkSession(
   command: string[],
   directory: string,
   environment: NodeJS.ProcessEnv,
-  xml: string,
+  fixture: Fixture,
 ) {
+  const release = fixture.release;
+  const xml = fixture.xml;
+
   const child = Bun.spawn([...command, 'mcp', '--dir', directory], {
     env: environment,
     cwd: directory,
@@ -19,7 +29,7 @@ export async function checkSession(
 
   const reader = child.stdout.getReader();
   let id = 0;
-  let version = '0.28.0';
+  let version: string = release.version;
 
   const request = async (method: string, params: unknown) => {
     id++;
@@ -71,6 +81,7 @@ export async function checkSession(
         typeof content.output === 'string',
     );
 
+    assert.ok('game' in content && content.game === release.game);
     assert.ok('pob' in content);
     assert.equal(content.pob, version);
 
@@ -117,7 +128,7 @@ export async function checkSession(
 
     await check(
       'pob.open("Sample"); function life() return pob.recalculate().Life end; return life()',
-      '42',
+      release.life,
     );
 
     await check(
@@ -141,14 +152,14 @@ export async function checkSession(
     await refused('pob.load(string.rep("x",2097153))', /2 MiB/u);
     await refused('pob.open(string.rep("x",4097))', /name too long/u);
     await refused('return string.rep("x",2100000)', /output exceeds/u);
-    await check('return life()', '42');
+    await check('return life()', release.life);
 
     await check(
       String.raw`ring=new("Item"):Item("Rarity: Normal\nGold Ring\nImplicits: 0\n+60 to maximum Life"); local calc,base=build.calcsTab:GetMiscCalculator();return base.Life,calc({repSlotName="Ring 1",repItem=ring}).Life`,
-      '42\t102',
+      `${release.life}\t${release.equipped}`,
     );
 
-    await check('build.itemsTab:AddItem(ring);return life()', '102');
+    await check('build.itemsTab:AddItem(ring);return life()', release.equipped);
     await refused('pob.propose("../unsafe","notes")', /safe file/u);
 
     const path = join(directory, 'pomcp', 'Sample', 'Gold.xml');
@@ -166,7 +177,7 @@ export async function checkSession(
     await check('return pob.changed()', 'true');
     await refused('pob.propose("Stale","notes")', /original changed/u);
     await writeFile(original, xml);
-    await check('pob.reload();return pob.changed(),life()', 'false\t42');
+    await check('pob.reload();return pob.changed(),life()', `false\t${release.life}`);
 
     const nested = join(directory, 'League', 'Sample.xml');
 
@@ -177,16 +188,34 @@ export async function checkSession(
     await rename(nested, original);
 
     await check(
-      `local tab=build.compareTab; assert(tab:ImportBuild([==[${proposal}]==],"Gold"));return tab.compareEntries[tab.activeCompareIndex].calcsTab.mainOutput.Life`,
-      '102',
+      `local tab=build.compareTab; assert(tab:ImportBuild([==[${proposal}]==],"Gold"));return life(),tab.compareEntries[tab.activeCompareIndex].calcsTab.mainOutput.Life`,
+      `${release.life}\t${release.equipped}`,
     );
 
-    await check(`pob.load([==[${proposal}]==]);return life()`, '102');
+    await check(`pob.load([==[${proposal}]==]);return life()`, release.equipped);
 
     const share = deflateSync(proposal).toString('base64url');
 
-    await check(`pob.load("${share}");return life()`, '102');
+    await check(`pob.load("${share}");return life()`, release.equipped);
     await refused('pob.propose("Detached","notes")', /saved build/u);
+
+    const wrong = await readFile(join(directory, 'Other.xml'), 'utf8');
+
+    await refused('pob.open("Other")', /Unknown/u);
+    await refused(`pob.load([==[${wrong}]==])`, /Expected/u);
+    await refused(`pob.load("${deflateSync(wrong).toString('base64url')}")`, /Expected/u);
+
+    if (release.game === 'PoE1') {
+      await check(
+        `local xml = pob.export()
+         local spec = xml:match("<Spec .-</Spec>")
+         local extra = spec:gsub("3_30","3_30_ruthless") .. spec:gsub("3_30","3_29")
+         pob.load((xml:gsub("</Tree>",extra.."</Tree>")))
+         local specs = build.treeTab.specList
+         return specs[2].treeVersion, specs[3].treeVersion, life()`,
+        '3_30_ruthless\t3_29\t120',
+      );
+    }
 
     const installation = environment['POMCP_POB_DIR'];
 
@@ -201,11 +230,16 @@ export async function checkSession(
     const source = await readFile(launch);
 
     await writeFile(launch, 'partial update');
-    await check('return pob.version(),life()', '0.28.0\t102');
+    await check('return pob.version(),life()', `${version}\t${release.equipped}`);
     await request('tools/call', { name: 'pomcp_reset', arguments: {} });
     await refused('return pob.version()', /Cannot verify Launch.lua/u);
     await writeFile(launch, source);
-    await writeFile(manifest, previous.replace('number="0.28.0"', 'number="0.29.0"'));
+
+    const replacement = await readFile(join(fixture.other, 'manifest.xml'));
+
+    await writeFile(manifest, replacement);
+    await refused('return pob.version()', /Expected PoE/u);
+    await writeFile(manifest, previous.replace(`number="${version}"`, 'number="0.29.0"'));
 
     version = '0.29.0';
 
@@ -214,14 +248,20 @@ export async function checkSession(
     await check('return pob.version()', '0.29.0');
     await refused('while true do end', /Time limit/u);
 
-    version = '0.28.0';
+    version = release.version;
 
-    await check('return pob.version()', '0.28.0');
+    await check('return pob.version()', version);
 
     await refused(
       'pob.open("Sample");local save=build.SaveDB;build.SaveDB=function(self,name) local text=save(self,name); self.SaveDB=save; pob.reload();return text end;pob.propose("Reentrant","test")',
       /Source changed during export/u,
     );
+
+    if (release.game === 'PoE1') {
+      await refused('pob.load((pob.export():gsub("3_30","9_99")))', /compatible build/u);
+      await refused('return pcall(data.readLUT,100,6,1)', /Timeless Jewel/u);
+      await refused('return pob.version()', /Timeless Jewel/u);
+    }
   } finally {
     await child.stdin.end();
 

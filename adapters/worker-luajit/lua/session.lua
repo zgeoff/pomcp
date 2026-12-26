@@ -15,6 +15,7 @@ local function send(message)
 end
 
 local function request(kind, name, text, generation)
+    assert(not unsupported, unsupported)
     assert(not name or #name <= wire.nameBytes, "name too long")
     assert(not text or #text <= wire.textBytes, "XML or share code exceeds 2 MiB")
     send({kind=kind, name=name, text=text, generation=generation})
@@ -32,7 +33,7 @@ function pob.version() return engine.launch.versionNumber end
 local function active()
     assert(not engine.launch.promptMsg, engine.launch.promptMsg)
     local build = assert(agent.build, "open a build or call pob.new() first")
-    assert(build == engine.build and build.targetVersion and build.calcsTab, "open a compatible PoE2 build")
+    assert(engine.launch.main.mode == "BUILD" and build == engine.build and build.targetVersion and build.calcsTab, "open a compatible build for this game")
     return build
 end
 
@@ -97,6 +98,7 @@ end
 agent.print = emit
 
 local function execute(command)
+    assert(not unsupported, unsupported)
     lines, size = {}, 0
     if command[fields.build] then pob.open(command[fields.build]) end
     local chunk = assert(compile(command[fields.code], "=experiment", agent))
@@ -107,7 +109,9 @@ end
 for line in io.lines() do
     local command = decode(line)
     local success, result = pcall(execute, command)
-    if success then
+    if unsupported then
+        send({kind=wire.error, error=unsupported})
+    elseif success then
         send({kind=wire.result, output=result})
     else
         send({kind=wire.error, error=tostring(result):sub(1,wire.errorBytes)})
