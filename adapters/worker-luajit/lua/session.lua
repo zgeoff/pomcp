@@ -1,13 +1,21 @@
 local json = assert(loadSource("runtime/lua/dkjson.lua"))()
+local wire = assert(json.decode(schema))
+local function decode(line)
+    local message = assert(json.decode(line))
+    assert(message.version == wire.version, "incompatible worker protocol")
+    return message
+end
 local function send(message)
-    message.version = 1
+    message.version = wire.version
     io.write(json.encode(message), "\n")
     io.flush()
 end
 
-local function request(kind, name, text)
-    send({kind=kind, name=name, text=text})
-    local reply = assert(json.decode(assert(io.read("*l"))))
+local function request(kind, name, text, generation)
+    assert(not name or #name <= wire.nameBytes, "name too long")
+    assert(not text or #text <= wire.textBytes, "XML or share code exceeds 2 MiB")
+    send({kind=kind, name=name, text=text, generation=generation})
+    local reply = decode(assert(io.read("*l")))
     if reply.error then error(reply.error, 2) end
     return reply.value
 end
@@ -34,7 +42,7 @@ end
 
 function pob.open(name)
     assert(type(name) == "string", "give a build name")
-    openXML(request("open", name))
+    openXML(request(wire.open, name))
 end
 function pob.reload() openXML(request("reload")) end
 function pob.new()
@@ -45,28 +53,30 @@ function pob.new()
 end
 function pob.load(text)
     assert(type(text) == "string", "give XML or a share code")
-    openXML(request("load", nil, text))
+    openXML(request(wire.load, nil, text))
 end
-function pob.recalculate()
+local function recalculate()
     local build = active()
     build.configTab:BuildModList()
     build.buildFlag = true
     engine.runCallback("OnFrame")
     return active().calcsTab.mainOutput
 end
-function pob.export()
+local function export()
     return assert(active():SaveDB("pomcp"))
 end
+pob.recalculate, pob.export = recalculate, export
 function pob.propose(name, notes)
     assert(type(name) == "string" and type(notes) == "string" and #notes <= 8192, "give a name and up to 8192 bytes of notes")
-    pob.recalculate()
+    local generation = request("capture")
+    recalculate()
     local edit = active().notesTab.controls.edit
     local original = edit.buf
     edit.buf = original.."\n"..notes
-    local success, xml = pcall(pob.export)
+    local success, xml = pcall(export)
     edit.buf = original
     if not success then error(xml) end
-    return request("propose", name, xml)
+    return request(wire.propose, name, xml, generation)
 end
 
 local lines, size
@@ -76,7 +86,7 @@ local function emit(...)
         local value = select(index, ...)
         local text = type(value) == "table" and json.encode(value) or tostring(value)
         size = size + #text + 1
-        assert(size <= 2097152, "output exceeds 2 MiB, select fewer fields or use inspect")
+        assert(size <= wire.textBytes, "output exceeds 2 MiB, select fewer fields or use inspect")
         parts[index] = text
     end
     if #parts > 0 then lines[#lines+1] = table.concat(parts, "\t") end
@@ -92,11 +102,11 @@ local function execute(command)
 end
 
 for line in io.lines() do
-    local command = assert(json.decode(line))
+    local command = decode(line)
     local success, result = pcall(execute, command)
     if success then
-        send({kind="result", output=result})
+        send({kind=wire.result, output=result})
     else
-        send({kind="error", error=tostring(result):sub(1,2048)})
+        send({kind=wire.error, error=tostring(result):sub(1,wire.errorBytes)})
     end
 end

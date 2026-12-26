@@ -1,1 +1,3 @@
-scripts: [deadcode, format:check, lint:full, typecheck, test]
+scripts: [boundaries, deadcode, format:check, lint:full, typecheck, test]
+slow-tests:
+  binaries: always

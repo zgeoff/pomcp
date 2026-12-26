@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { checkWorker } from '@pomcp/session/test-utils/check-worker';
+import { systemClock } from '@zgeoff/std';
+import { revision } from '../constants.ts';
+import { createWorker } from '../create-worker.ts';
+import frames from '../frames.json';
+
+const [executable, cache, original] = process.argv.slice(2);
+
+assert.ok(executable !== undefined && cache !== undefined && original !== undefined);
+
+const xml = await Bun.file(original).text();
+
+const worker = createWorker({
+  executable,
+  cache: join(cache, revision),
+  clock: systemClock,
+  spawn: Bun.spawn,
+  timeoutMs: 15_000,
+});
+
+const received = new Set<string>();
+
+await checkWorker(worker, (message) => {
+  const golden = frames.find((frame) => frame.kind === message.kind);
+
+  received.add(message.kind);
+
+  if (message.kind === 'propose') {
+    assert.match(message.text, /<PathOfBuilding2>/u);
+    assert.deepEqual({ ...message, text: 'XML' }, golden);
+  } else {
+    assert.deepEqual(message, golden);
+  }
+
+  if (message.kind === 'capture') {
+    return Promise.resolve({ value: 1 });
+  }
+
+  if (message.kind === 'builds') {
+    return Promise.resolve({ value: ['Sample'] });
+  }
+
+  if (message.kind === 'changed') {
+    return Promise.resolve({ value: false });
+  }
+
+  return Promise.resolve({ value: xml });
+});
+
+for (const frame of frames) {
+  if (frame.kind !== 'result' && frame.kind !== 'error') {
+    assert.ok(received.has(frame.kind));
+  }
+}

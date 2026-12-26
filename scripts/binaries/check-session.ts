@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 
@@ -128,6 +128,8 @@ export async function checkSession(
 
     await refused('return read("../Settings.xml")', /unknown source/u);
     await refused('error("oops")', /oops/u);
+    await refused('pob.load(string.rep("x",2097153))', /2 MiB/u);
+    await refused('pob.open(string.rep("x",4097))', /name too long/u);
     await refused('return string.rep("x",2100000)', /output exceeds/u);
     await check('return life()', '42');
 
@@ -155,6 +157,20 @@ export async function checkSession(
     await refused('pob.propose("Stale","notes")', /original changed/u);
     await writeFile(original, xml);
     await check('pob.reload();return pob.changed(),life()', 'false\t42');
+
+    const nested = join(directory, 'League', 'Sample.xml');
+
+    await mkdir(join(directory, 'League'));
+    await rename(original, nested);
+    await check('return pob.changed()', 'true');
+    await refused('pob.reload()', /Cannot read/u);
+    await rename(nested, original);
+
+    await check(
+      `local tab=build.compareTab; assert(tab:ImportBuild([==[${proposal}]==],"Gold"));return tab.compareEntries[tab.activeCompareIndex].calcsTab.mainOutput.Life`,
+      '102',
+    );
+
     await check(`pob.load([==[${proposal}]==]);return life()`, '102');
 
     const share = deflateSync(proposal).toString('base64url');
@@ -165,6 +181,11 @@ export async function checkSession(
     await check('return life,build', 'nil\tnil');
     await refused('while true do end', /Time limit/u);
     await check('return pob.version()', '0.28.0');
+
+    await refused(
+      'pob.open("Sample");local save=build.SaveDB;build.SaveDB=function(self,name) local text=save(self,name); self.SaveDB=save; pob.reload();return text end;pob.propose("Reentrant","test")',
+      /Source changed during export/u,
+    );
   } finally {
     await child.stdin.end();
 

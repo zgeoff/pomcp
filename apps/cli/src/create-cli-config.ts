@@ -1,7 +1,7 @@
 import { contract } from '@pomcp/contract';
 import type { CLIConfig } from '@zgeoff/orpc-cli';
 
-export function createCLIConfig(serve: (directory?: string) => Promise<void>) {
+export function createCLIConfig(serve: (directory?: string) => Promise<string | null>) {
   return {
     name: 'pomcp',
     contract,
@@ -11,7 +11,6 @@ export function createCLIConfig(serve: (directory?: string) => Promise<void>) {
       'pomcp.run': {
         command: ['run'],
         positionals: ['file'],
-        flags: { code: { fromFile: true } },
         human: (result) => result.output,
       },
       'pomcp.builds': {
@@ -38,7 +37,11 @@ export function createCLIConfig(serve: (directory?: string) => Promise<void>) {
           const value = context.values['dir'];
           const directory = typeof value === 'string' ? value : undefined;
 
-          await serve(directory);
+          const failure = await serve(directory);
+
+          if (failure !== null) {
+            return { kind: 'refused', code: 'REFUSED', message: failure };
+          }
 
           return { kind: 'ok', output: null };
         },

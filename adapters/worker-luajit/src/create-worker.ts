@@ -1,23 +1,32 @@
 import type { Answer, Request, Result, Worker } from '@pomcp/session';
+import type { Clock } from '@zgeoff/std';
 import engine from '../lua/engine.lua' with { type: 'text' };
 import reflection from '../lua/reflection.lua' with { type: 'text' };
 import session from '../lua/session.lua' with { type: 'text' };
 import { message } from './message.ts';
+import { protocol } from './protocol.ts';
 import { readEngine } from './read-engine.ts';
 
 interface Options {
   executable: string;
   cache: string;
   spawn: typeof Bun.spawn;
+  clock: Clock;
   timeoutMs: number;
 }
 
-const script = [engine, reflection, session].join('\n');
+const script = [
+  engine,
+  reflection,
+  `local schema = [==[${JSON.stringify(protocol)}]==]`,
+  session,
+].join('\n');
 
 export function createWorker(options: Options): Worker {
   let current: ReturnType<typeof start> | undefined;
 
   const stop = () => {
+    current?.controller.abort();
     current?.child.kill('SIGKILL');
     current = undefined;
   };
@@ -26,32 +35,64 @@ export function createWorker(options: Options): Worker {
     stop,
     async run(code, build, respond) {
       let timedOut = false;
+      let active = current;
+      const deadline = options.clock.now() + options.timeoutMs;
 
-      const timer = setTimeout(() => {
+      const cancel = options.clock.schedule(() => {
         timedOut = true;
 
         stop();
       }, options.timeoutMs);
 
       try {
-        if (!current) {
+        if (!active) {
           const sources = readEngine(options.cache);
 
           if (!sources) {
             return {
               kind: 'refused',
-              message: 'Missing or altered PoB cache. Run pomcp doctor --setup.',
+              message: 'Move any damaged cache aside, then run pomcp doctor --setup.',
             };
           }
 
-          current = start(options);
+          const started = start(options);
 
-          await current.child.stdin.write(`${String(Buffer.byteLength(script))}\n${script}`);
-          await current.child.stdin.write(sources);
+          current = started;
+          active = started;
+
+          await started.child.stdin.write(`${String(Buffer.byteLength(script))}\n${script}`);
+          await started.child.stdin.write(sources);
         }
 
-        return await run(current, code, build, respond);
+        const signal = active.controller.signal;
+
+        const checkTime = () => {
+          signal.throwIfAborted();
+
+          if (options.clock.now() >= deadline) {
+            timedOut = true;
+            throw new Error('Deadline reached.');
+          }
+        };
+
+        const result = await run(active, code, build, async (request, cancellation) => {
+          checkTime();
+
+          const reply = await respond(request, cancellation);
+
+          checkTime();
+
+          return reply;
+        });
+
+        checkTime();
+
+        return result;
       } catch (error) {
+        if (!current && !timedOut && active) {
+          return { kind: 'lost', message: 'Session reset.' };
+        }
+
         stop();
 
         const reason =
@@ -64,7 +105,7 @@ export function createWorker(options: Options): Worker {
           message: timedOut ? 'Time limit exceeded. Session reset.' : reason,
         };
       } finally {
-        clearTimeout(timer);
+        cancel();
       }
     },
   };
@@ -78,16 +119,16 @@ function start(options: Options) {
     stderr: 'ignore',
   });
 
-  return { child, reader: child.stdout.getReader() };
+  return { child, controller: new AbortController(), reader: child.stdout.getReader() };
 }
 
 async function run(
   worker: ReturnType<typeof start>,
   code: string,
   build: string | undefined,
-  respond: (request: Request) => Answer,
+  respond: (request: Request, signal: AbortSignal) => Promise<Answer>,
 ): Promise<Result> {
-  await worker.child.stdin.write(`${JSON.stringify({ version: 1, code, build })}\n`);
+  await worker.child.stdin.write(`${JSON.stringify({ version: protocol.version, code, build })}\n`);
 
   for (let count = 0; count < 128; count++) {
     await worker.child.stdin.flush();
@@ -104,7 +145,17 @@ async function run(
       return { kind: 'refused', message: frame.error };
     }
 
-    await worker.child.stdin.write(`${JSON.stringify({ version: 1, ...respond(frame) })}\n`);
+    const signal = worker.controller.signal;
+
+    signal.throwIfAborted();
+
+    const response = await respond(frame, signal);
+
+    signal.throwIfAborted();
+
+    await worker.child.stdin.write(
+      `${JSON.stringify({ version: protocol.version, ...response })}\n`,
+    );
   }
 
   throw new Error('Too many file requests.');

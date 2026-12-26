@@ -9,7 +9,9 @@ permissions:
 jobs:
   checks:
     uses: zgeoff/tools/.github/workflows/checks.yml@ce91646b80c52d577dd1ed944fdc901af04831c7 # main
+  # Bootstrap has no main workflow to dispatch for native verification.
   binaries:
+    if: github.event.pull_request.base.sha == '647652a43b403f16a5eff3c27fcb761aa1012acd'
     uses: ./.github/workflows/binaries.yml
   pr:
     needs: [checks, binaries]

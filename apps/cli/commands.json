@@ -114,7 +114,7 @@
           "description": "Lua source. Use return or print for output, for example return help().",
           "field": "code",
           "flag": "code",
-          "fromFile": true,
+          "fromFile": false,
           "positional": false,
           "repeated": false,
           "required": false,
@@ -143,7 +143,7 @@
         "type": "object"
       },
       "path": "pomcp.run",
-      "usage": "pomcp run [<file>] [--dir <string>] [--build <string>] [--code <string> | --code-file <path>]"
+      "usage": "pomcp run [<file>] [--dir <string>] [--build <string>] [--code <string>]"
     },
     "version": {
       "flags": [],

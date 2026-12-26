@@ -48,5 +48,8 @@ test('it refuses malformed settings without echoing contents', () => {
 
   writeFileSync(ctx.settings, 'broken');
 
-  expect(() => resolveBuildDirectory(ctx.home)).toThrow('Invalid PoE2 Settings.xml. Set --dir.');
+  expect(resolveBuildDirectory(ctx.home)).toStrictEqual({
+    kind: 'refused',
+    message: 'Invalid PoE2 Settings.xml. Set --dir.',
+  });
 });

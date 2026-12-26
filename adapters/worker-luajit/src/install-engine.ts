@@ -49,7 +49,13 @@ export async function installEngine(path: string, download: typeof fetch, archiv
       throw new Error('PoB source checksum mismatch.');
     }
 
-    await link(staged, path);
+    try {
+      await link(staged, path);
+    } catch (error) {
+      if (!readEngine(path)) {
+        throw error;
+      }
+    }
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

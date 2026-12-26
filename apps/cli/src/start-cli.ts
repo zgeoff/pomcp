@@ -9,9 +9,12 @@ import type { Result } from '@pomcp/session';
 import { createWorker, installEngine, revision } from '@pomcp/worker-luajit';
 import { runContractCLI } from '@zgeoff/orpc-cli';
 import type { CLIIO } from '@zgeoff/orpc-cli';
+import type { Clock } from '@zgeoff/std';
 import { createCLIConfig } from './create-cli-config.ts';
+import { escapeControls } from './escape-controls.ts';
 
 interface Options {
+  clock: Clock;
   home: string;
   cache: string;
   executable: string;
@@ -38,15 +41,21 @@ export async function startCLI(options: Options, argv: string[]) {
 
       return resolveOutput(result, ctx.errors.REFUSED);
     }),
-    reset: api.reset.handler(() => {
-      local?.reset();
+    reset: api.reset.handler(async () => {
+      await local?.reset();
 
       return { reset: true as const };
     }),
   };
 
   const serve = async (override?: string) => {
-    local = session(directory(override));
+    const folder = directory(override);
+
+    if (typeof folder !== 'string') {
+      return folder.message;
+    }
+
+    local = session(folder);
 
     const server = new McpServer({ name: 'pomcp', version: options.version });
 
@@ -57,13 +66,15 @@ export async function startCLI(options: Options, argv: string[]) {
     // The MCP SDK exposes a callback property instead of EventTarget.
     // oxlint-disable-next-line unicorn/prefer-add-event-listener
     server.server.onclose = () => {
-      local?.reset();
+      worker.stop();
       closed.resolve();
     };
 
     await server.connect(new StdioServerTransport());
 
     await closed.promise;
+
+    return null;
   };
 
   const router = {
@@ -91,13 +102,25 @@ export async function startCLI(options: Options, argv: string[]) {
           throw refuse({ message: 'Give up to 2 MiB of Lua.' });
         }
 
-        const result = await session(directory(input.dir)).run(code, input.build);
+        const folder = directory(input.dir);
+
+        if (typeof folder !== 'string') {
+          throw refuse({ message: folder.message });
+        }
+
+        const result = await session(folder).run(code, input.build);
 
         return resolveOutput(result, refuse);
       }),
-      builds: api.builds.handler((ctx) => {
-        const builds = createBuilds(directory(ctx.input.dir)).list();
+      builds: api.builds.handler(async (ctx) => {
         const refuse = ctx.errors.REFUSED;
+        const folder = directory(ctx.input.dir);
+
+        if (typeof folder !== 'string') {
+          throw refuse({ message: folder.message });
+        }
+
+        const builds = await createBuilds(folder).list();
 
         if (!Array.isArray(builds)) {
           throw refuse({ message: builds.message });
@@ -114,14 +137,18 @@ export async function startCLI(options: Options, argv: string[]) {
             await installEngine(options.cache, options.download, input.archive);
           } catch {
             throw refuse({
-              message: `Setup failed. Check the pinned ZIP, network and cache path: ${options.cache}`,
+              message: `Setup failed. Check the ZIP and network. Move any damaged cache aside and retry. Cache: ${options.cache}`,
             });
           }
         }
 
         const folder = directory(input.dir);
-        const builds = createBuilds(folder).list();
 
+        if (typeof folder !== 'string') {
+          throw refuse({ message: folder.message });
+        }
+
+        const builds = await createBuilds(folder).list();
         const response = await session(folder).run('return pob.version()');
 
         const result = resolveOutput(response, refuse);
@@ -142,9 +169,12 @@ export async function startCLI(options: Options, argv: string[]) {
       ...createCLIConfig(serve),
       io: {
         ...options.io,
+        writeStderr: (text) => {
+          options.io.writeStderr(escapeControls(text));
+        },
         writeStdout: (text) => {
           if (!local) {
-            options.io.writeStdout(text);
+            options.io.writeStdout(escapeControls(text));
           }
         },
       },

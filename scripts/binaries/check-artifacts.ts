@@ -27,11 +27,15 @@ try {
   await $`tar -xf ${archive} -C ${folder}`;
 
   const npm = join(folder, 'node_modules', '@zgeoff', 'pomcp', 'bin', 'pomcp.js');
-  const commands = [[join(folder, binary)], ['node', npm]];
+  const node = Bun.which('node');
+
+  assert.ok(node !== null);
+
+  const commands = [[join(folder, binary)], [node, npm]];
   const cache = join(folder, 'cache');
   const local = process.env['POMCP_ARCHIVE'];
   const args = local === undefined ? [] : ['--archive', local];
-  const environment = { ...process.env, POMCP_CACHE: cache };
+  const environment = { ...process.env, PATH: folder, POMCP_CACHE: cache };
 
   for (const [index, command] of commands.entries()) {
     const directory = join(folder, `builds-${index}`);
@@ -52,6 +56,14 @@ try {
     const original = join(directory, 'Sample.xml');
 
     await writeFile(original, xml);
+
+    if (index === 0) {
+      const workerName = windows ? 'pomcp-worker.exe' : 'pomcp-worker';
+      const worker = join(folder, workerName);
+      const check = resolve('adapters/worker-luajit/src/test-utils/check-frames.ts');
+
+      await $`bun ${check} ${worker} ${cache} ${original}`;
+    }
 
     const script = join(directory, 'test.lua');
 

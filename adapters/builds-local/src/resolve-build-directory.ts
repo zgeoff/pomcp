@@ -3,6 +3,14 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { parseXML } from './parse-xml.ts';
 
 export function resolveBuildDirectory(home: string, override?: string) {
+  try {
+    return resolveFolder(home, override);
+  } catch {
+    return { kind: 'refused' as const, message: 'Cannot read Settings.xml. Set --dir.' };
+  }
+}
+
+function resolveFolder(home: string, override?: string) {
   if (override !== undefined) {
     return resolve(override);
   }
@@ -16,7 +24,7 @@ export function resolveBuildDirectory(home: string, override?: string) {
     folders[0];
 
   if (folder === undefined) {
-    throw new Error('Set --dir to the Builds folder.');
+    return { kind: 'refused' as const, message: 'Set --dir to the Builds folder.' };
   }
 
   const settings = join(folder, 'Settings.xml');
@@ -25,18 +33,18 @@ export function resolveBuildDirectory(home: string, override?: string) {
     const file = lstatSync(settings);
 
     if (!file.isFile() || file.size > 4_194_304) {
-      throw new Error('Cannot read Settings.xml. Set --dir.');
+      return { kind: 'refused' as const, message: 'Cannot read Settings.xml. Set --dir.' };
     }
 
     const config = parseXML(readFileSync(settings, 'utf8'));
 
     if (!config) {
-      throw new Error('Invalid PoE2 Settings.xml. Set --dir.');
+      return { kind: 'refused' as const, message: 'Invalid PoE2 Settings.xml. Set --dir.' };
     }
 
     if (config.directory !== undefined && config.directory !== '') {
       if (!isAbsolute(config.directory) || /^[\\/]{2}/u.test(config.directory)) {
-        throw new Error('Set --dir to a local Builds folder.');
+        return { kind: 'refused' as const, message: 'Set --dir to a local Builds folder.' };
       }
 
       return resolve(config.directory);

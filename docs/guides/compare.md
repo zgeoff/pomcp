@@ -11,8 +11,8 @@ memory. You decide whether to use its proposal in PoB.
    { "mcpServers": { "pomcp": { "command": "pomcp", "args": ["mcp"] } } }
    ```
 
-3. Send the following Lua as the `code` field of `pomcp_execute`. Replace `Ranger` with your saved
-   name. The two numbers show Life before and after a hypothetical swap.
+3. Replace `Ranger` with your saved build's name. Send the following Lua in the `code` field of
+   `pomcp_execute`. You get your current Life first, then your Life with the Gold Ring.
 
    ```lua
    pob.open("Ranger")
@@ -22,9 +22,9 @@ memory. You decide whether to use its proposal in PoB.
    return base.Life, preview.Life
    ```
 
-4. To keep the comparison, equip the ring in memory in the same session. The call returns the path
-   to a new XML file. If you saved the original again, call `pob.reload()` and repeat the experiment
-   first.
+4. If you saved the original again, call `pob.reload()` and repeat step 3 first. To keep the
+   comparison, equip the ring in memory in the same session. `pob.propose` returns the path to a new
+   XML file.
 
    ```lua
    build.itemsTab:AddItem(ring, true)
@@ -38,3 +38,5 @@ memory. You decide whether to use its proposal in PoB.
 
 For a single CLI run, save both snippets in one Lua file and change the first `return` to
 `print(base.Life, preview.Life)`. Run `pomcp run experiment.lua --human`.
+
+See [session limits and Lua helpers](../reference/session.md) for setup and recovery.

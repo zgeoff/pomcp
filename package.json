@@ -38,7 +38,9 @@
       "typescript": "7.0.2",
       "@tsconfig/strictest": "2.0.9",
       "@types/bun": "1.5.0",
-      "@modelcontextprotocol/server": "2.6.0"
+      "@modelcontextprotocol/server": "2.6.0",
+      "@zgeoff/std": "0.8.5",
+      "turbo": "2.11.14"
     }
   },
   "type": "module",
@@ -55,7 +57,8 @@
     "check:docs": "chex prose length links readmes skill",
     "test:related": "rig related",
     "build": "bun scripts/binaries/pack.ts",
-    "ci:artifacts": "bun scripts/binaries/check-artifacts.ts"
+    "ci:artifacts": "bun scripts/binaries/check-artifacts.ts",
+    "boundaries": "turbo boundaries"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",
@@ -77,6 +80,7 @@
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "tsrs": "catalog:",
+    "turbo": "catalog:",
     "typescript": "catalog:"
   },
   "packageManager": "bun@1.4.5"

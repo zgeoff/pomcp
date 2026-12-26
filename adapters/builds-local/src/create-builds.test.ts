@@ -1,7 +1,17 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { checkBuilds } from '@pomcp/session/test-utils/check-builds';
 import { createBuilds } from './create-builds.ts';
 
 function setupTest() {
@@ -14,7 +24,7 @@ function setupTest() {
   return { root, builds: createBuilds(root) };
 }
 
-test('it distinguishes duplicate names and excludes the proposal tree', () => {
+test('it distinguishes duplicate names and excludes the proposal tree', async () => {
   const ctx = setupTest();
 
   mkdirSync(join(ctx.root, 'League'));
@@ -31,10 +41,12 @@ test('it distinguishes duplicate names and excludes the proposal tree', () => {
     '<PathOfBuilding2><Build/></PathOfBuilding2>',
   );
 
-  expect(ctx.builds.list()).toStrictEqual(['./Test', 'League/Test']);
+  const result = await ctx.builds.list();
+
+  expect(result).toStrictEqual(['./Test', 'League/Test']);
 });
 
-test('it refuses an ambiguous basename', () => {
+test('it refuses an ambiguous basename', async () => {
   const ctx = setupTest();
 
   mkdirSync(join(ctx.root, 'League'));
@@ -45,7 +57,9 @@ test('it refuses an ambiguous basename', () => {
     '<PathOfBuilding2><Build/></PathOfBuilding2>',
   );
 
-  expect(ctx.builds.open('Test')).toStrictEqual({
+  const result = await ctx.builds.open('Test');
+
+  expect(result).toStrictEqual({
     kind: 'refused',
     message: expect.stringContaining('Ambiguous'),
   });
@@ -53,12 +67,14 @@ test('it refuses an ambiguous basename', () => {
 
 test.each(['../Secret', '/etc/passwd', 'pomcp/Secret', 'Linked'])(
   'it refuses to open %s outside the inventory',
-  (name) => {
+  async (name) => {
     const ctx = setupTest();
 
     symlinkSync(join(ctx.root, 'Missing'), join(ctx.root, 'Linked.xml'));
 
-    expect(ctx.builds.open(name)).toStrictEqual({
+    const result = await ctx.builds.open(name);
+
+    expect(result).toStrictEqual({
       kind: 'refused',
       message: expect.stringContaining('Unknown'),
     });
@@ -72,7 +88,11 @@ test('it refuses a symlink in place of the proposal folder', () => {
   writeFileSync(join(ctx.root, 'Test.xml'), xml);
   symlinkSync(ctx.root, join(ctx.root, 'pomcp'), 'dir');
 
-  const result = ctx.builds.propose({ kind: 'saved', name: 'Test', xml }, 'Ring', xml);
+  const source = ctx.builds.read('Test');
+
+  assert.ok(source.kind === 'saved');
+
+  const result = ctx.builds.propose(source, 'Ring', xml);
 
   expect(result).toStrictEqual({ kind: 'refused', message: expect.stringContaining('links') });
 });
@@ -88,11 +108,20 @@ test('it leaves an existing variant untouched', () => {
 
   writeFileSync(path, 'keep');
 
-  const result = ctx.builds.propose({ kind: 'saved', name: 'Test', xml }, 'Ring', xml);
+  const source = ctx.builds.read('Test');
 
-  expect({ result, contents: readFileSync(path, 'utf8') }).toStrictEqual({
+  assert.ok(source.kind === 'saved');
+
+  const result = ctx.builds.propose(source, 'Ring', xml);
+
+  expect({
+    files: readdirSync(join(ctx.root, 'pomcp', 'Test')),
+    result,
+    contents: readFileSync(path, 'utf8'),
+  }).toStrictEqual({
     result: { kind: 'refused', message: expect.stringContaining('unused name') },
     contents: 'keep',
+    files: ['Ring.xml'],
   });
 });
 
@@ -100,9 +129,15 @@ test('it refuses a proposal after an edit to the original', () => {
   const ctx = setupTest();
   const xml = '<PathOfBuilding2><Build/></PathOfBuilding2>';
 
+  writeFileSync(join(ctx.root, 'Test.xml'), xml);
+
+  const source = ctx.builds.read('Test');
+
+  assert.ok(source.kind === 'saved');
+
   writeFileSync(join(ctx.root, 'Test.xml'), `${xml}\n`);
 
-  expect(ctx.builds.propose({ kind: 'saved', name: 'Test', xml }, 'Ring', xml)).toStrictEqual({
+  expect(ctx.builds.propose(source, 'Ring', xml)).toStrictEqual({
     kind: 'refused',
     message: expect.stringContaining('changed'),
   });
@@ -118,4 +153,49 @@ test.each([
   const ctx = setupTest();
 
   expect(ctx.builds.decode(text)).toStrictEqual({ kind: 'refused', message: expect.any(String) });
+});
+
+test('it keeps a second XML suffix in a saved name', async () => {
+  const ctx = setupTest();
+  const xml = '<PathOfBuilding2><Build/></PathOfBuilding2>';
+
+  writeFileSync(join(ctx.root, 'Ranger.xml.xml'), xml);
+
+  writeFileSync(
+    join(ctx.root, 'Ranger.xml'),
+    '<PathOfBuilding2><Build level="2"/></PathOfBuilding2>',
+  );
+
+  const opened = await ctx.builds.open('Ranger.xml');
+
+  expect(opened).toStrictEqual({ kind: 'saved', name: 'Ranger.xml', xml });
+});
+
+test('it stops scanning an excessively deep tree', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(join(ctx.root, 'a/'.repeat(26)), { recursive: true });
+
+  const names = await ctx.builds.list();
+
+  expect(names).toStrictEqual({ kind: 'refused', message: expect.stringContaining('smaller') });
+});
+
+test('it excludes malformed files and PoE1 builds from discovery', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(join(ctx.root, 'Bad.xml'), '<PathOfBuilding2>');
+  writeFileSync(join(ctx.root, 'Old.xml'), '<PathOfBuilding><Build/></PathOfBuilding>');
+
+  const names = await ctx.builds.list();
+
+  expect(names).toStrictEqual([]);
+});
+
+test('it supports the saved builds contract', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(join(ctx.root, 'Sample.xml'), '<PathOfBuilding2><Build/></PathOfBuilding2>');
+
+  await checkBuilds(ctx.builds);
 });

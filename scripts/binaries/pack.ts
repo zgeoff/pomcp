@@ -1,7 +1,9 @@
 import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { $ } from 'bun';
+import { version } from '../../apps/cli/package.json';
 import manifest from '../../packages/pomcp/package.json';
+import { appendNotices } from './append-notices.ts';
 import { compileWorker } from './compile-worker.ts';
 
 const windows = process.platform === 'win32';
@@ -21,7 +23,8 @@ await compileWorker(folder, windows);
 
 const executable = windows ? 'pomcp.exe' : 'pomcp';
 
-await Bun.build({
+const result = await Bun.build({
+  metafile: true,
   entrypoints: ['apps/cli/src/main.ts'],
   compile: {
     outfile: join(folder, executable),
@@ -34,6 +37,11 @@ await Bun.build({
   minify: true,
 });
 
+if (!result.metafile) {
+  throw new Error('Missing build manifest.');
+}
+
+await appendNotices(folder, Object.keys(result.metafile.inputs));
 await copyFile('LICENSE', join(folder, 'LICENSE'));
 
 const files = [
@@ -55,8 +63,9 @@ const platformPackage = {
 };
 
 if (
+  version !== manifest.version ||
   manifest.optionalDependencies[windows ? '@zgeoff/pomcp-win32-x64' : '@zgeoff/pomcp-linux-x64'] !==
-  manifest.version
+    manifest.version
 ) {
   throw new Error('Update the optional package version.');
 }

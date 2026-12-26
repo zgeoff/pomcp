@@ -2,8 +2,9 @@
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { revision } from '@pomcp/worker-luajit';
+import { systemClock } from '@zgeoff/std';
 import { z } from 'zod';
-import { version } from '../../../packages/pomcp/package.json';
+import { version } from '../package.json';
 import { startCLI } from './start-cli.ts';
 
 const env = z
@@ -28,6 +29,7 @@ process.exitCode = await startCLI(
     cache,
     executable,
     version,
+    clock: systemClock,
     spawn: Bun.spawn,
     download: fetch,
     io: {
