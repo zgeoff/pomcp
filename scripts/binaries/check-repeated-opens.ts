@@ -104,11 +104,21 @@ Implicits: 0
     );
   }
 
+  // Keep a refused call in the sequence so the failure identifies the save or batch.
+  const record = async (step: string, code: string) => {
+    try {
+      return await output(code);
+    } catch (error) {
+      return { step, error };
+    }
+  };
+
   const results = [];
 
   for (let round = 0; round < 3; round++) {
     for (const index of saves.keys()) {
-      const result = await output(
+      const result = await record(
+        `round ${round + 1}, save 0${index + 1}`,
         `pob.open("0${index + 1}")
            local out = pob.recalculate()
            opens = (opens or 0) + 1
@@ -143,12 +153,15 @@ Implicits: 0
   assert.equal(abyss, '1150\t257');
 
   // Recalculate one build repeatedly without another open to trigger cleanup.
-  await output('pob.open("01")');
+  const reopened = await output('pob.open("01"); return build.spec.treeVersion');
+
+  assert.equal(reopened, '3_29');
 
   const batches = [];
 
   for (let batch = 0; batch < 9; batch++) {
-    const result = await output(
+    const result = await record(
+      `recalculation batch ${batch + 1}`,
       `local out
        for i = 1, 20 do out = pob.recalculate() end
        return out.Life, out.EnergyShield, build.spec.nodes[37078].dn`,
