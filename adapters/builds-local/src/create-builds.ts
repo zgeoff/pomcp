@@ -1,5 +1,4 @@
 import {
-  existsSync,
   linkSync,
   lstatSync,
   mkdirSync,
@@ -152,9 +151,7 @@ export function createBuilds(directory: string, game: Game): Builds {
         const folder = join(variants, basename(source.name));
 
         for (const path of [proposals, variants, folder]) {
-          if (!existsSync(path)) {
-            mkdirSync(path);
-          }
+          mkdirSync(path, { recursive: true });
 
           if (!safeFolder(path)) {
             return refuse('Proposal folders cannot be links.');

@@ -70,14 +70,14 @@ try {
       const documents = release.game === 'PoE1' ? 'Path of Building' : 'Path of Building (PoE2)';
       const settings = join(parent, 'Documents', documents);
       const marker = join(installation, 'installed.cfg');
-      const saves = join(parent, 'My Builds');
+      const saves = join(parent, 'Skills & Gear');
 
       await mkdir(settings, { recursive: true });
       await writeFile(marker, '');
 
       await writeFile(
         join(settings, 'Settings.xml'),
-        `<${release.root}><Misc buildPath="${saves}"/></${release.root}>`,
+        `<${release.root}><Misc buildPath="${Bun.escapeHTML(saves)}"/></${release.root}>`,
       );
 
       const detected = await $`${join(folder, binary)} doctor --human`
