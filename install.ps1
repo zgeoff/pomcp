@@ -11,20 +11,39 @@
     $temp = Join-Path $env:LOCALAPPDATA ('.pomcp-' + [guid]::NewGuid())
     $stage = Join-Path $temp 'bin'
     $previous = "$directory.previous"
-    if (Test-Path -LiteralPath $previous) {
-        $backup = Get-Item -LiteralPath $previous -Force
-        if ((Test-Path -LiteralPath $directory) -or ($backup.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-            !(Test-Path -LiteralPath (Join-Path $previous '.pomcp-install') -PathType Leaf)) {
-            throw "Check $previous and move it aside before updating."
-        }
-        [IO.Directory]::Move($previous, $directory)
-    }
     $files = 'pomcp.exe', 'pomcp-worker.exe', 'LICENSE', 'THIRD-PARTY.txt'
     function Get-InstallHashes($folder) {
         foreach ($file in $files) {
             $path = Join-Path $folder $file
             if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing file $path." }
             (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+        }
+    }
+
+    function Test-PreviousInstall {
+        $backup = Get-Item -LiteralPath $previous -Force
+        if (($backup.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            !(Test-Path -LiteralPath (Join-Path $previous '.pomcp-install') -PathType Leaf)) {
+            throw "Check $previous and move it aside before updating."
+        }
+        foreach ($item in Get-ChildItem -LiteralPath $previous -Force) {
+            if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                $item.Name -notin ($files + '.pomcp-install')) {
+                throw "Unexpected file $($item.Name). Check $directory and $previous before updating."
+            }
+        }
+        $expected = Get-Content -LiteralPath (Join-Path $previous '.pomcp-install')
+        if (($expected -join ',') -ne ((Get-InstallHashes $previous) -join ',')) {
+            throw "Files changed. Check $directory and $previous before updating."
+        }
+    }
+
+    if (Test-Path -LiteralPath $previous) {
+        Test-PreviousInstall
+        if (Test-Path -LiteralPath (Join-Path $directory '.pomcp-install') -PathType Leaf) {
+            Remove-Item -LiteralPath $previous -Recurse -Force
+        } else {
+            [IO.Directory]::Move($previous, $directory)
         }
     }
 
@@ -67,18 +86,9 @@
                 !(Test-Path -LiteralPath (Join-Path $directory '.pomcp-install') -PathType Leaf)) {
                 throw "Move $directory aside before installing."
             }
-            foreach ($item in Get-ChildItem -LiteralPath $directory -Force) {
-                if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-                    $item.Name -notin ($files + '.pomcp-install')) {
-                    throw "Move $item out of $directory before updating."
-                }
-            }
-            $expected = Get-Content -LiteralPath (Join-Path $directory '.pomcp-install')
-            if (($expected -join ',') -ne ((Get-InstallHashes $directory) -join ',')) {
-                throw "Files changed. Move $directory aside before updating."
-            }
             $updating = $true
             [IO.Directory]::Move($directory, $previous)
+            Test-PreviousInstall
         }
         [IO.Directory]::Move($stage, $directory)
         if ($updating) { Remove-Item -LiteralPath $previous -Force -Recurse }

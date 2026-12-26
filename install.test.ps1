@@ -31,6 +31,9 @@ try {
 
     [IO.Directory]::Move($directory, "$directory.previous")
     $installer | Invoke-Expression
+    Copy-Item -LiteralPath $directory -Destination "$directory.previous" -Recurse
+    $installer | Invoke-Expression
+    if (Test-Path -LiteralPath "$directory.previous") { throw "Left backup after update" }
     $original = (Get-FileHash -LiteralPath $executable).Hash
     $license = Join-Path $directory 'LICENSE'
     Set-Content -LiteralPath $license -Value 'player notes'

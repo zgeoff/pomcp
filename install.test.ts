@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { chmod, mkdir, readdir, rename, symlink, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, readdir, rename, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createStubBin, runBashScript } from '@zgeoff/testing/bin';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -137,6 +137,21 @@ test.each(['.bak', ' '])('it rejects a checksum for an archive with suffix %j', 
   expect(remaining).toStrictEqual([]);
 });
 
+test('it rejects a malformed duplicate checksum before the shell reads the digest', async () => {
+  const ctx = await setupTest();
+  const sums = await Bun.file(ctx.sums).text();
+
+  await writeFile(ctx.sums, `${sums}${'\0'.repeat(64)}${sums.slice(64)}`);
+
+  const result = await ctx.install();
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: expect.stringContaining('Downloading'),
+    stderr: expect.stringContaining('expected one entry'),
+  });
+});
+
 test('it rejects a corrupt download before extraction', async () => {
   const ctx = await setupTest();
 
@@ -238,6 +253,26 @@ test('it restores an interrupted install before retrying a failed download', asy
     exitCode: 1,
     stdout: expect.any(String),
     stderr: expect.stringContaining('does not match'),
+  });
+
+  const remaining = await readdir(ctx.local);
+
+  expect(remaining).toStrictEqual(['pomcp']);
+});
+
+test('it completes an update after an interruption left both copies', async () => {
+  const ctx = await setupTest();
+
+  await ctx.install();
+
+  await cp(ctx.directory, `${ctx.directory}.previous`, { recursive: true });
+
+  const result = await ctx.install();
+
+  expect(result).toStrictEqual({
+    exitCode: 0,
+    stdout: expect.stringContaining('Installed'),
+    stderr: '',
   });
 
   const remaining = await readdir(ctx.local);
