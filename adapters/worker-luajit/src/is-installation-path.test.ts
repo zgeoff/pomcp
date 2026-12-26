@@ -6,6 +6,8 @@ test.each([
   [String.raw`\PoB2`, false],
   [String.raw`\\host\share`, false],
   ['C:PoB2', false],
+  ['K:/PoB2', false],
+  ['ſ:/PoB2', false],
   ['D:/PoB2', true],
   [String.raw`C:\Tools\PoB2`, true],
 ] as const)('it checks whether %s identifies a local Windows drive', (path, expected) => {

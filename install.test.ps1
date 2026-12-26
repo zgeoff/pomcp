@@ -32,7 +32,8 @@ try {
 
     $stable = & $executable version --human
     if ($LASTEXITCODE -ne 0) { throw 'Cannot run the stable executable' }
-    if ($stable -like 'pomcp 0.1.0 *' -and ($messages -join ' ') -notlike '*Rerun this installer*') {
+    if ($stable -notlike 'pomcp 0.1.0 *') { throw 'Unexpected fixture version' }
+    if (!($messages -like 'PoB *') -and ($messages -join ' ') -notlike '*Rerun this installer*') {
         throw 'Missing guidance for users of 0.1.0'
     }
 

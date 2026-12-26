@@ -77,6 +77,7 @@
             throw "Expected four files in $archive. Check the release on GitHub."
         }
         Set-Content -LiteralPath (Join-Path $stage '.pomcp-install') -Value (Get-InstallHashes $stage)
+        $PSNativeCommandUseErrorActionPreference = $false
         & (Join-Path $stage 'pomcp.exe') doctor --human
         if ($LASTEXITCODE -ne 0) {
             if ($version -ne '0.1.0') { throw 'Doctor failed. Fix the error above and rerun the installer.' }
