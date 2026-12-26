@@ -40,8 +40,13 @@ export function parseManifest(text: string) {
       const path = attributes['name'];
       const hash = attributes['sha1'];
 
-      if (path?.endsWith('.lua')) {
-        if (!isSource(path) || files.has(path) || !hash || !/^[a-f0-9]{40}$/u.test(hash)) {
+      if (path?.endsWith('.lua') === true) {
+        if (
+          !isSource(path) ||
+          files.has(path) ||
+          hash === undefined ||
+          !/^[a-f0-9]{40}$/u.test(hash)
+        ) {
           valid = false;
 
           return;
@@ -61,7 +66,7 @@ export function parseManifest(text: string) {
   if (
     !valid ||
     !supported ||
-    !version ||
+    version === undefined ||
     !/^\d+\.\d+\.\d+$/u.test(version) ||
     files.size > 4096 ||
     !files.has('Launch.lua') ||

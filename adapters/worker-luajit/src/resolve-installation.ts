@@ -10,7 +10,10 @@ export function resolveInstallation(
   }
 
   return {
-    path: appData ? join(appData, 'Path of Building Community (PoE2)') : undefined,
+    path:
+      appData !== undefined && appData !== ''
+        ? join(appData, 'Path of Building Community (PoE2)')
+        : undefined,
     reason: 'Windows default',
   };
 }

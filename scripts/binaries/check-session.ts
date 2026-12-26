@@ -190,7 +190,7 @@ export async function checkSession(
 
     const installation = environment['POMCP_POB_DIR'];
 
-    assert.ok(installation);
+    assert.ok(installation !== undefined);
 
     const manifest = join(installation, 'manifest.xml');
 

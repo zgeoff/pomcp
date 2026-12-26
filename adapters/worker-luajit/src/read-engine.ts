@@ -13,7 +13,7 @@ export function readEngine(installation: Installation) {
   const path = installation.path;
   const reason = installation.reason;
 
-  if (!path || !isInstallationPath(path, process.platform)) {
+  if (path === undefined || !isInstallationPath(path, process.platform)) {
     const message = path === undefined ? guidance : `Invalid ${reason} path. ${guidance}`;
 
     return refuse(message);
@@ -23,9 +23,9 @@ export function readEngine(installation: Installation) {
 
   try {
     const manifest = readFile(folder, 'manifest.xml', 2 * 1024 * 1024);
-    const parsed = manifest && parseManifest(manifest.toString('utf8'));
+    const parsed = parseManifest(manifest?.toString('utf8') ?? '');
 
-    if (!parsed || !manifest) {
+    if (manifest === null || parsed === null) {
       return refuse(`Invalid PoB2 manifest in ${folder} (${reason}). ${guidance}`);
     }
 
@@ -55,7 +55,7 @@ export function readEngine(installation: Installation) {
       add(location, data);
     }
 
-    if (!readFile(folder, 'manifest.xml', manifest.length)?.equals(manifest)) {
+    if (readFile(folder, 'manifest.xml', manifest.length)?.equals(manifest) !== true) {
       return refuse('PoB changed during startup. Finish the update and retry.');
     }
 
@@ -84,7 +84,7 @@ function readFile(folder: string, name: string, limit: number) {
     directory = join(directory, part);
   }
 
-  if (!file || !lstatSync(directory).isDirectory()) {
+  if (file === undefined || !lstatSync(directory).isDirectory()) {
     return null;
   }
 

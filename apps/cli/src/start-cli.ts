@@ -142,7 +142,7 @@ export async function startCLI(options: Options, argv: string[]) {
 
         const result = resolveOutput(response, refuse);
 
-        if (result.output !== result.pob || !options.installation.path) {
+        if (result.output !== result.pob || options.installation.path === undefined) {
           throw refuse({ message: 'PoB version mismatch. Finish the update and retry.' });
         }
 
