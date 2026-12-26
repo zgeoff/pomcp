@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/diet"],
+  "workspaces": {
+    ".": { "entry": ["rig.config.ts", "packages/pomcp/bin/pomcp.js"] },
+    "apps/*": { "entry": ["src/**/*.test.ts"] },
+    "libs/*": { "entry": ["src/**/*.test.ts"] },
+    "adapters/*": { "entry": ["src/**/*.test.ts", "src/test-utils/check-frames.ts"] }
+  },
+  "ignoreBinaries": ["make", "cc", "cl"]
+}

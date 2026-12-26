@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
+
+export async function checkSession(
+  command: string[],
+  directory: string,
+  environment: NodeJS.ProcessEnv,
+  xml: string,
+) {
+  const child = Bun.spawn([...command, 'mcp', '--dir', directory], {
+    env: environment,
+    cwd: directory,
+    stdin: 'pipe',
+    stdout: 'pipe',
+    stderr: 'inherit',
+  });
+
+  const reader = child.stdout.getReader();
+  let id = 0;
+
+  const request = async (method: string, params: unknown) => {
+    id++;
+
+    await child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+    await child.stdin.flush();
+
+    let result = '';
+
+    while (!result.endsWith('\n')) {
+      const chunk = await reader.read();
+
+      assert.ok(!chunk.done, 'MCP closed');
+
+      result += Buffer.from(chunk.value).toString();
+    }
+
+    const reply: unknown = JSON.parse(result);
+
+    assert.ok(
+      typeof reply === 'object' &&
+        reply !== null &&
+        'id' in reply &&
+        reply.id === id &&
+        'result' in reply,
+      result,
+    );
+
+    return reply.result;
+  };
+
+  const call = (code: string) =>
+    request('tools/call', { name: 'pomcp_execute', arguments: { code } });
+
+  const output = async (code: string) => {
+    const reply = await call(code);
+
+    assert.ok(
+      typeof reply === 'object' && reply !== null && 'structuredContent' in reply,
+      JSON.stringify(reply),
+    );
+
+    const content = reply.structuredContent;
+
+    assert.ok(
+      typeof content === 'object' &&
+        content !== null &&
+        'output' in content &&
+        typeof content.output === 'string',
+    );
+
+    return content.output;
+  };
+
+  const check = async (code: string, expected: string) => {
+    const actual = await output(code);
+
+    assert.equal(actual, expected);
+  };
+
+  const refused = async (code: string, reason: RegExp) => {
+    const result = await call(code);
+
+    assert.match(JSON.stringify(result), reason);
+
+    assert.ok(
+      typeof result === 'object' &&
+        result !== null &&
+        'isError' in result &&
+        result.isError === true,
+    );
+  };
+
+  try {
+    await request('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'pack', version: '1' },
+    });
+
+    await child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+
+    const list = await request('tools/list', {});
+
+    assert.ok(
+      typeof list === 'object' && list !== null && 'tools' in list && Array.isArray(list.tools),
+    );
+
+    assert.equal(list.tools.length, 2);
+
+    await check('return pob.builds()', '["Sample"]');
+
+    await check(
+      'pob.open("Sample"); function life() return pob.recalculate().Life end; return life()',
+      '42',
+    );
+
+    await check(
+      'return source(build.SaveDB):match("src/Modules/Build.lua"), examples("GetMiscCalculator"):sub(1,5)',
+      'src/Modules/Build.lua\tspec/',
+    );
+
+    await check(
+      'return io,os,ffi,jit,require,debug,load,loadfile,loadstring,package,getfenv,setfenv,dofile,string.dump,_G.io',
+      Array.from({ length: 15 }).fill('nil').join('\t'),
+    );
+
+    await refused('return read("../Settings.xml")', /unknown source/u);
+    await refused('error("oops")', /oops/u);
+    await refused('pob.load(string.rep("x",2097153))', /2 MiB/u);
+    await refused('pob.open(string.rep("x",4097))', /name too long/u);
+    await refused('return string.rep("x",2100000)', /output exceeds/u);
+    await check('return life()', '42');
+
+    await check(
+      String.raw`ring=new("Item"):Item("Rarity: Normal\nGold Ring\nImplicits: 0\n+60 to maximum Life"); local calc,base=build.calcsTab:GetMiscCalculator();return base.Life,calc({repSlotName="Ring 1",repItem=ring}).Life`,
+      '42\t102',
+    );
+
+    await check('build.itemsTab:AddItem(ring);return life()', '102');
+    await refused('pob.propose("../unsafe","notes")', /safe file/u);
+
+    const path = join(directory, 'pomcp', 'Sample', 'Gold.xml');
+
+    await check('return pob.propose("Gold","Extra life & a ring")', path);
+    await refused('pob.propose("Gold","changed")', /unused name/u);
+
+    const proposal = await readFile(path, 'utf8');
+
+    assert.match(proposal, /Extra life &amp; a ring/u);
+
+    const original = join(directory, 'Sample.xml');
+
+    await writeFile(original, `${xml}\n`);
+    await check('return pob.changed()', 'true');
+    await refused('pob.propose("Stale","notes")', /original changed/u);
+    await writeFile(original, xml);
+    await check('pob.reload();return pob.changed(),life()', 'false\t42');
+
+    const nested = join(directory, 'League', 'Sample.xml');
+
+    await mkdir(join(directory, 'League'));
+    await rename(original, nested);
+    await check('return pob.changed()', 'true');
+    await refused('pob.reload()', /Cannot read/u);
+    await rename(nested, original);
+
+    await check(
+      `local tab=build.compareTab; assert(tab:ImportBuild([==[${proposal}]==],"Gold"));return tab.compareEntries[tab.activeCompareIndex].calcsTab.mainOutput.Life`,
+      '102',
+    );
+
+    await check(`pob.load([==[${proposal}]==]);return life()`, '102');
+
+    const share = deflateSync(proposal).toString('base64url');
+
+    await check(`pob.load("${share}");return life()`, '102');
+    await refused('pob.propose("Detached","notes")', /saved build/u);
+    await request('tools/call', { name: 'pomcp_reset', arguments: {} });
+    await check('return life,build', 'nil\tnil');
+    await refused('while true do end', /Time limit/u);
+    await check('return pob.version()', '0.28.0');
+
+    await refused(
+      'pob.open("Sample");local save=build.SaveDB;build.SaveDB=function(self,name) local text=save(self,name); self.SaveDB=save; pob.reload();return text end;pob.propose("Reentrant","test")',
+      /Source changed during export/u,
+    );
+  } finally {
+    await child.stdin.end();
+
+    const status = await child.exited;
+
+    assert.equal(status, 0);
+  }
+}

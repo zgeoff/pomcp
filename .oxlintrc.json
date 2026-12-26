@@ -1,0 +1,59 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./node_modules/@zgeoff/oxlint-config/oxlintrc.json"],
+  "env": { "node": true, "es2024": true },
+  "ignorePatterns": [".agents/**", ".claude/**", ".worktrees/**"],
+  "rules": {
+    "zgeoff/no-abbreviated-names": [
+      "error",
+      { "allowedKeys": [{ "key": "dir", "files": ["**/contract.ts", "**/create-cli-config.ts"] }] }
+    ],
+    "zgeoff/import-zones": [
+      "error",
+      {
+        "workspaces": ["apps/*", "libs/*", "adapters/*", "modules/*"],
+        "zones": {
+          "cli": ["apps/**"],
+          "domain": ["modules/**"],
+          "contract": ["libs/**"],
+          "builds": ["adapters/builds-local/**"],
+          "worker": ["adapters/worker-luajit/**"],
+          "scripts": ["scripts/**"],
+          "tests": ["**/*.test.ts", "**/test-utils/**"]
+        },
+        "edges": [
+          {
+            "name": "session isolation",
+            "from": ["domain", "contract"],
+            "to": ["cli", "worker", "builds", "scripts"]
+          },
+          {
+            "name": "adapter isolation",
+            "from": ["builds", "worker"],
+            "to": ["cli", "contract", "scripts"]
+          },
+          {
+            "name": "test helpers",
+            "from": ["cli", "domain", "worker", "builds", "contract"],
+            "ignore": ["**/*.test.ts", "**/test-utils/**"],
+            "to": ["tests"]
+          }
+        ],
+        "modules": [
+          {
+            "name": "XML parsing",
+            "modules": ["saxes"],
+            "allow": ["builds"],
+            "reason": "Only the local builds adapter reads player XML."
+          },
+          {
+            "name": "ZIP extraction",
+            "modules": ["fflate"],
+            "allow": ["worker", "scripts"],
+            "reason": "Only setup and build steps read source archives."
+          }
+        ]
+      }
+    ]
+  }
+}

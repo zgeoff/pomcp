@@ -1,0 +1,178 @@
+{
+  "commands": {
+    "builds": {
+      "flags": [
+        {
+          "description": "Local PoE2 Builds folder. Overrides Settings.xml.",
+          "field": "dir",
+          "flag": "dir",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "builds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["builds"],
+        "type": "object"
+      },
+      "path": "pomcp.builds",
+      "usage": "pomcp builds [--dir <string>]"
+    },
+    "doctor": {
+      "flags": [
+        {
+          "description": "Local PoE2 Builds folder. Overrides Settings.xml.",
+          "field": "dir",
+          "flag": "dir",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "field": "setup",
+          "flag": "setup",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "description": "Pinned GitHub ZIP to use with --setup.",
+          "field": "archive",
+          "flag": "archive",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "builds": {
+            "type": ["number", "null"]
+          },
+          "cache": {
+            "type": "string"
+          },
+          "directory": {
+            "type": "string"
+          },
+          "pob": {
+            "type": "string"
+          }
+        },
+        "required": ["pob", "directory", "builds", "cache"],
+        "type": "object"
+      },
+      "path": "pomcp.doctor",
+      "usage": "pomcp doctor [--dir <string>] [--setup | --no-setup] [--archive <string>]"
+    },
+    "mcp": {
+      "usage": "pomcp mcp [--dir <string>]"
+    },
+    "run": {
+      "flags": [
+        {
+          "description": "Local PoE2 Builds folder. Overrides Settings.xml.",
+          "field": "dir",
+          "flag": "dir",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Saved name from builds.",
+          "field": "build",
+          "flag": "build",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Lua source. Use return or print for output, for example return help().",
+          "field": "code",
+          "flag": "code",
+          "fromFile": false,
+          "positional": false,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "Lua file path.",
+          "field": "file",
+          "flag": "file",
+          "fromFile": false,
+          "positional": true,
+          "repeated": false,
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "output": {
+            "type": "string"
+          }
+        },
+        "required": ["output"],
+        "type": "object"
+      },
+      "path": "pomcp.run",
+      "usage": "pomcp run [<file>] [--dir <string>] [--build <string>] [--code <string>]"
+    },
+    "version": {
+      "flags": [],
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": ["version", "revision"],
+        "type": "object"
+      },
+      "path": "pomcp.version",
+      "usage": "pomcp version"
+    }
+  },
+  "skipped": [
+    {
+      "path": "pomcp.execute",
+      "reason": "hidden"
+    },
+    {
+      "path": "pomcp.reset",
+      "reason": "hidden"
+    }
+  ]
+}

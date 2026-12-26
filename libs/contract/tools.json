@@ -1,0 +1,48 @@
+[
+  {
+    "meta": {
+      "name": "pomcp_execute",
+      "description": "Run Lua in your local PoE2 session. Start with return help() or return pob.builds(), then pob.open(\"name\"). Globals persist until reset. Only pob.propose creates a comparison XML. Return a small result or use inspect()."
+    },
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2097152,
+          "description": "Lua source. Use return or print for output, for example return help()."
+        }
+      },
+      "required": ["code"],
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": { "output": { "type": "string" } },
+      "required": ["output"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "meta": {
+      "name": "pomcp_reset",
+      "description": "Discard the Lua session and its experiments. Use this to start fresh after an error. Saved files and proposals stay on disk."
+    },
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": { "reset": { "type": "boolean", "const": true } },
+      "required": ["reset"],
+      "additionalProperties": false
+    }
+  }
+]
