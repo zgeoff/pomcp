@@ -11,7 +11,7 @@ const inflated = z.object({
   engine: z.object({ bytesWritten: z.number() }),
 });
 
-export function readJewel(folder: string, files: ReadonlyMap<string, string>, name: string) {
+export function readJewel(folder: string, files: ReadonlyMap<string, string | null>, name: string) {
   const archive = `Data/TimelessJewelData/${name}.zip`;
 
   const paths = [...files.keys()].filter(
@@ -31,9 +31,15 @@ export function readJewel(folder: string, files: ReadonlyMap<string, string>, na
         return null;
       }
 
+      const hash = files.get(path);
+
+      if (!hash) {
+        return null;
+      }
+
       const bytes = readSource(folder, path, remaining);
 
-      if (!bytes?.length || Bun.SHA1.hash(bytes, 'hex') !== files.get(path)) {
+      if (!bytes?.length || Bun.SHA1.hash(bytes, 'hex') !== hash) {
         return null;
       }
 

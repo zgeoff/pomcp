@@ -48,7 +48,12 @@ await checkWorker(worker, (message) => {
 });
 
 for (const frame of frames.worker) {
-  if (frame.kind !== 'result' && frame.kind !== 'error') {
+  if (
+    frame.kind !== 'result' &&
+    frame.kind !== 'error' &&
+    frame.kind !== 'jewel' &&
+    frame.kind !== 'tree'
+  ) {
     assert.ok(received.has(frame.kind));
   }
 }

@@ -32,9 +32,15 @@ local function readBinary(kind, name)
     return bytes
 end
 
+local treeCache = {}
 setmetatable(files, { __index = function(_, path)
-    if trees[path] then return readBinary(wire.tree, path) end
+    if trees[path] then
+        treeCache[path] = treeCache[path] or readBinary(wire.tree, path)
+        return treeCache[path]
+    end
 end })
+
+local loadedJewel
 
 local function readJewel(name)
     local data = engine.data
@@ -47,7 +53,9 @@ local function readJewel(name)
     if jewelType >= 7 then
         for index = 7, 11 do data.timelessJewelLUTs[index] = nil end
     end
+    treeCache = {}
     collectgarbage()
+    loadedJewel = true
     local bytes = readBinary(wire.jewel, name)
     local size = #bytes
     local seeds = data.timelessJewelSeedMax[jewelType] - data.timelessJewelSeedMin[jewelType] + 1
@@ -76,11 +84,25 @@ loaded["Modules.DataJewelFileLoader"] = function(name)
     error(unsupported)
 end
 
+local function checkedLookup(lookup)
+    return function(...)
+        assert(not unsupported, unsupported)
+        local success, result = pcall(lookup, ...)
+        if success then return result end
+        unsupported = unsupported or "Unsupported Timeless Jewel data. Check the seed, repair PoB and reset the session."
+        error(unsupported)
+    end
+end
+
 local function startEngine()
     engine.dofile("HeadlessWrapper.lua")
     assert(engine.build, engine.launch.promptMsg)
     agent.new, agent.data = engine.new, engine.data
     if engine.data.timelessJewelTypes then
+        if engine.data.readLUT then engine.data.readLUT = checkedLookup(engine.data.readLUT) end
+        if engine.data.readAbyssJewelLUT then
+            engine.data.readAbyssJewelLUT = checkedLookup(engine.data.readAbyssJewelLUT)
+        end
         -- PassiveSpec reports a missing lookup and continues with the original passive.
         engine.ConPrintf = function(message)
             if type(message) == "string" and message:match("^Missing LUT:") then
@@ -137,10 +159,26 @@ local function export()
     return assert(active():SaveDB("pomcp"))
 end
 pob.recalculate, pob.export = recalculate, export
+local function checkInactiveJewels(build)
+    if not engine.data.timelessJewelTypes then return end
+    for _, spec in ipairs(build.treeTab.specList) do
+        if spec ~= build.spec then
+            for socket, id in pairs(spec.jewels) do
+                local item = build.itemsTab.items[id]
+                if spec.allocNodes[socket] and item and item.jewelData and item.jewelData.conqueredBy then
+                    spec:BuildAllDependsAndPaths()
+                    break
+                end
+            end
+        end
+    end
+end
+
 function pob.propose(name, notes)
     assert(type(name) == "string" and type(notes) == "string" and #notes <= 8192, "give a name and up to 8192 bytes of notes")
     local generation = request(kinds.capture)
     recalculate()
+    checkInactiveJewels(active())
     local edit = active().notesTab.controls.edit
     local original = edit.buf
     edit.buf = original.."\n"..notes
@@ -178,6 +216,12 @@ for line in io.lines() do
     -- Startup can request tree bytes, so consume the first command before reading replies.
     if not engine.build then startEngine() end
     local success, result = pcall(execute, command)
+    treeCache = {}
+    if loadedJewel then
+        -- Glorious Vanity splits the original table into node strings during lookup.
+        collectgarbage()
+        loadedJewel = false
+    end
     if unsupported then
         send({kind=wire.error, error=unsupported})
     elseif success then

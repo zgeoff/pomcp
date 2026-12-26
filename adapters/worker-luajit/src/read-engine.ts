@@ -1,3 +1,4 @@
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import type { Refusal } from '@pomcp/session';
 import headless from '../lua/headless.lua' with { type: 'text' };
 import { readManifest } from './installation/read-manifest.ts';
@@ -22,7 +23,7 @@ export function readEngine(installation: Installation) {
   const manifest = parsed.manifest;
 
   try {
-    const trees = new Map<string, Buffer>();
+    const trees = new Map<string, () => Buffer>();
 
     const chunks: Buffer[] = [];
 
@@ -32,7 +33,7 @@ export function readEngine(installation: Installation) {
     const add = (name: string, data: Buffer) => {
       // Keeping all tree sources in Lua leaves too little room for the jewel tables.
       if (game === 'PoE1' && name.startsWith('src/TreeData/')) {
-        trees.set(name, data);
+        trees.set(name, makeTreeReader(data));
         chunks.push(Buffer.from(`tree ${name}\n`));
       } else {
         chunks.push(Buffer.from(`${data.length} ${name}\n`), data);
@@ -80,6 +81,13 @@ export function readEngine(installation: Installation) {
 
 function refuse(message: string): Refusal {
   return { kind: 'refused', message };
+}
+
+function makeTreeReader(data: Buffer) {
+  const maxOutputLength = data.length;
+  const snapshot = deflateRawSync(data, { level: 1 });
+
+  return () => inflateRawSync(snapshot, { maxOutputLength });
 }
 
 function hasChecksum(data: Buffer, hash: string) {

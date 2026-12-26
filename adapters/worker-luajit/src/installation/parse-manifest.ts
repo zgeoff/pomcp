@@ -8,7 +8,7 @@ const jewelArchive =
   /^Data\/TimelessJewelData\/(?:GloriousVanity|LethalPride|BrutalRestraint|MilitantFaith|ElegantHubris|HeroicTragedy|Abyss(?:Tecrod|Ulaman|Kurgal|Amanamu|Zorath))\.zip(?:\.part\d+)?$/u;
 
 export function parseManifest(text: string) {
-  const jewels = new Map<string, string>();
+  const jewels = new Map<string, string | null>();
   const files = new Map<string, string>();
 
   let version: string | undefined;
@@ -64,20 +64,24 @@ export function parseManifest(text: string) {
         return;
       }
 
-      const entries = jewel ? jewels : files;
+      const verified = hash !== undefined && /^[a-f0-9]{40}$/u.test(hash);
 
-      if (
-        !isSource(path) ||
-        entries.has(path) ||
-        hash === undefined ||
-        !/^[a-f0-9]{40}$/u.test(hash)
-      ) {
+      if (jewel) {
+        // Keep a bad entry so it cannot turn a split archive into a shorter valid one.
+        const checksum = verified && isSource(path) && !jewels.has(path) ? hash : null;
+
+        jewels.set(path, checksum);
+
+        return;
+      }
+
+      if (!isSource(path) || files.has(path) || !verified) {
         valid = false;
 
         return;
       }
 
-      entries.set(path, hash);
+      files.set(path, hash);
     }
   });
 

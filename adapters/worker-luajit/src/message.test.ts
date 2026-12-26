@@ -20,6 +20,8 @@ test('it sends the host examples expected by Lua', () => {
     encodeHostFrame({ value: false }),
     encodeHostFrame({ value: ['Sample'] }),
     encodeHostFrame({ error: 'stop' }),
+    encodeHostFrame({ value: 51_651_890 }),
+    encodeHostFrame({ value: 0 }),
   ];
 
   expect(outgoing).toStrictEqual(frames.host.map((frame) => JSON.stringify(frame)));

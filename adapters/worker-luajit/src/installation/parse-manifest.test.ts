@@ -21,6 +21,7 @@ test('it keeps the short commit in an installed PoE1 beta version', () => {
   expect(parseManifest(xml)).toStrictEqual({
     game: 'PoE1',
     version: '2.3.4-abc123def',
+    jewels: new Map(),
     files: new Map(manifest.names.map((name) => [name, manifest.hash])),
   });
 });
@@ -35,6 +36,7 @@ test.each([
   expect(parseManifest(manifest.xml)).toStrictEqual({
     game: 'PoE2',
     version,
+    jewels: new Map(),
     files: new Map(manifest.names.map((name) => [name, manifest.hash])),
   });
 });
@@ -158,4 +160,19 @@ test('it never authorizes jewel tables from a PoE2 manifest', () => {
   expect(
     parseManifest(manifest.xml.replace('</PoBVersion>', `${entry}</PoBVersion>`))?.jewels,
   ).toStrictEqual(new Map());
+});
+
+test.each(['', 'sha1="invalid"'])('it isolates a bad optional jewel hash %s', (attribute) => {
+  const manifest = buildMockManifest('2.67.2-a69391d6d', 'PoE1');
+  const path = 'Data/TimelessJewelData/LethalPride.zip';
+  const entry = `<File name="${path}" ${attribute}/>`;
+
+  expect(
+    parseManifest(manifest.xml.replace('</PoBVersion>', `${entry}</PoBVersion>`)),
+  ).toStrictEqual({
+    game: 'PoE1',
+    version: '2.67.2-a69391d6d',
+    files: new Map(manifest.names.map((name) => [name, manifest.hash])),
+    jewels: new Map([[path, null]]),
+  });
 });

@@ -20,7 +20,6 @@ export async function checkJewels(
        local item = new("Item"):Item(raw)
        build.itemsTab:AddItem(item, true)
        build.itemsTab.sockets[6230]:SetSelItemId(item.id)
-       build.spec:BuildAllDependsAndPaths()
        return measure()
      end
      return measure()`,
@@ -81,10 +80,14 @@ Historic]])`,
   }
 
   await check(
-    `local tab = build.treeTab
-     tab:CopyTree(1, "Vanity").jewels[6230] = 1
-     tab:CopyTree(1, "Pride").jewels[6230] = 2
-     return #tab.specList`,
+    `local specs = build.treeTab.specList
+     for id, title in ipairs({"Vanity", "Pride"}) do
+       local spec = new("PassiveSpec"):PassiveSpec(build, build.spec.treeVersion)
+       spec:RestoreUndoState(build.spec:CreateUndoState())
+       spec.title, spec.jewels[6230] = title, id
+       table.insert(specs, spec)
+     end
+     return #specs`,
     '3',
   );
 

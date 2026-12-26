@@ -285,8 +285,22 @@ export async function checkSession(
       );
 
       await refused('return read("Data/TimelessJewelData/LethalPride.zip")', /unknown source/u);
+
+      await check(
+        'return #search("NoSuchNameInPoB_12345"), #search("NoSuchNameInPoB_67890")',
+        '0\t0',
+      );
+
       await checkJewels(directory, check);
       await refused('pob.load((pob.export():gsub("3_30","9_99")))', /compatible build/u);
+
+      await refused(
+        `data.timelessJewelLUTs[11].data = ""
+         return pcall(data.readAbyssJewelLUT,1234,6230,11,{[55906]=true})`,
+        /Timeless Jewel/u,
+      );
+
+      await refused('return pob.version()', /Timeless Jewel/u);
       await request('tools/call', { name: 'pomcp_reset', arguments: {} });
 
       const part = join(installation, 'Data', 'TimelessJewelData', 'GloriousVanity.zip.part1');
@@ -294,7 +308,24 @@ export async function checkSession(
 
       await rename(part, missing);
       await check('pob.open("Sample"); return pob.recalculate().Life', release.life);
-      await refused('return pcall(data.readLUT,100,6,1)', /Timeless Jewel/u);
+
+      await refused(
+        `build.spec:AllocNode(build.spec.nodes[6230])
+         local item = new("Item"):Item([[Rarity: Unique
+Glorious Vanity
+Timeless Jewel
+Limited to: 1 Historic
+Radius: Large
+Implicits: 0
+Bathed in the blood of 1234 sacrificed in the name of Doryani
+Passives in radius are Conquered by the Vaal
+Historic]])
+         build.itemsTab:AddItem(item, true)
+         build.treeTab:CopyTree(1, "Vanity").jewels[6230] = item.id
+         return pcall(pob.propose, "Incomplete", "missing part")`,
+        /Timeless Jewel/u,
+      );
+
       await rename(missing, part);
       await refused('return pob.version()', /Timeless Jewel/u);
     }

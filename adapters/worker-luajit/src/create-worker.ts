@@ -118,8 +118,8 @@ export function createWorker(options: Options): Worker {
 function start(
   options: Options,
   version: string,
-  jewels: ReadonlyMap<string, string>,
-  trees: ReadonlyMap<string, Buffer>,
+  jewels: ReadonlyMap<string, string | null>,
+  trees: ReadonlyMap<string, () => Buffer>,
 ) {
   const child = options.spawn([options.executable, String(process.pid)], {
     env: {},
@@ -170,13 +170,18 @@ async function run(
     if (frame.kind === 'jewel' || frame.kind === 'tree') {
       const table =
         frame.kind === 'tree'
-          ? worker.trees.get(frame.name)
+          ? worker.trees.get(frame.name)?.()
           : readJewel(worker.folder, worker.jewels, frame.name);
 
       await worker.child.stdin.write(`${encodeHostFrame({ value: table?.length ?? 0 })}\n`);
 
       if (table) {
-        await worker.child.stdin.write(table);
+        const chunkBytes = 1024 * 1024;
+
+        for (let offset = 0; offset < table.length; offset += chunkBytes) {
+          await worker.child.stdin.write(table.subarray(offset, offset + chunkBytes));
+          await worker.child.stdin.flush();
+        }
       }
 
       continue;
