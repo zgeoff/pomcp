@@ -14,7 +14,12 @@ function setupTest() {
     parent,
     folder,
     manifest,
-    installation: { path: folder, reason: 'POMCP_POB_DIR' as const },
+    installation: {
+      kind: 'selected',
+      path: folder,
+      game: 'PoE2',
+      reason: 'POMCP_POB_DIR',
+    } as const,
   };
 }
 
@@ -26,19 +31,9 @@ test('it checks LF sources against the updater’s CRLF hashes', () => {
   expect(readEngine(ctx.installation)).toStrictEqual({
     kind: 'ready',
     version: '2.3.4',
-    sources: expect.any(Buffer),
+    sources: expect.any(Array),
   });
 });
-
-test.each([undefined, '', 'relative', '//server/share'])(
-  'it explains how to select a local installation for %j',
-  (path) => {
-    expect(readEngine({ path, reason: 'POMCP_POB_DIR' })).toMatchObject({
-      kind: 'refused',
-      message: expect.stringContaining('POMCP_POB_DIR'),
-    });
-  },
-);
 
 test('it refuses an incomplete manifest', () => {
   const ctx = setupTest();
@@ -106,5 +101,28 @@ test('it refuses a manifest with another hard link', () => {
   expect(readEngine(ctx.installation)).toMatchObject({
     kind: 'refused',
     message: expect.stringContaining('manifest'),
+  });
+});
+
+test('it refuses a different game installed in the bound folder after reset', () => {
+  const ctx = setupTest();
+
+  seedInstallation(ctx.folder, '2.69.1', 'PoE1');
+
+  expect(readEngine(ctx.installation)).toMatchObject({
+    kind: 'refused',
+    message: expect.stringContaining('Expected PoE2'),
+  });
+});
+
+test('it checks the PoE1 foulborn data before starting', () => {
+  const ctx = setupTest();
+
+  seedInstallation(ctx.folder, '2.69.1', 'PoE1');
+  writeFileSync(join(ctx.folder, 'Data/ModFoulbornMap.jsonc'), '{}');
+
+  expect(readEngine({ ...ctx.installation, game: 'PoE1' })).toMatchObject({
+    kind: 'refused',
+    message: expect.stringContaining('ModFoulbornMap.jsonc'),
   });
 });

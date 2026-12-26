@@ -39,9 +39,15 @@ engine.print = noop
 engine.arg = {}
 engine.collectgarbage = noop
 engine.jit = { version_num=jit.version_num, arch=jit.arch, os=jit.os, opt={start=noop}, off=noop }
+local unsupported
 engine.io = {
     open=function(path, mode)
         if mode ~= "r" and mode ~= "rb" then return nil, "read only" end
+        -- PoB can continue without its compressed jewel tables and omit passive changes.
+        if path:find("Data/TimelessJewelData/", 1, true) then
+            unsupported = "Timeless Jewel lookups are unsupported. Reset the session and use desktop PoB for this build."
+            error(unsupported)
+        end
         local text = files["src/"..path] or (path == "../manifest.xml" and files["manifest.xml"])
         if not text then return nil, path..": No such file or directory" end
         return { read=function() return text end, close=noop }

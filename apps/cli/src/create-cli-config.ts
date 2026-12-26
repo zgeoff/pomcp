@@ -24,13 +24,15 @@ export function createCLIConfig(serve: (directory?: string) => Promise<string | 
       'pomcp.doctor': {
         command: ['doctor'],
         human: (result) =>
-          `PoB ${result.pob} from ${result.source} (${result.reason})\nBuilds in ${result.directory} (${result.builds ?? 'unavailable'})`,
+          `${result.game} · PoB ${result.pob} from ${result.source} (${result.reason})\nBuilds in ${result.directory} (${result.builds ?? 'unavailable'})`,
       },
     },
     extra: {
       mcp: {
         description: 'Serve two MCP tools over stdio.',
-        args: { dir: { type: 'string', description: 'Local PoE2 Builds folder.' } },
+        args: {
+          dir: { type: 'string', description: 'Local Builds folder for the selected game.' },
+        },
         async run(context) {
           const value = context.values['dir'];
           const directory = typeof value === 'string' ? value : undefined;

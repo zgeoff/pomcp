@@ -2,7 +2,7 @@
   {
     "meta": {
       "name": "pomcp_execute",
-      "description": "Run Lua in your local PoE2 session and return the output and installed PoB version. Start with return help() or return pob.builds(), then pob.open(\"name\"). Globals persist until reset. Only pob.propose creates a comparison XML. Return a small result or use inspect()."
+      "description": "Run Lua in the selected PoE1 or PoE2 session and return the output, game and PoB version. Start with return help() or return pob.builds(), then pob.open(\"name\"). Globals persist until reset. Only pob.propose creates a comparison XML. Return a small result or use inspect()."
     },
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -22,6 +22,11 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
+        "game": {
+          "type": "string",
+          "enum": ["PoE1", "PoE2"],
+          "description": "Game identified by the installed PoB manifest."
+        },
         "output": {
           "type": "string"
         },
@@ -30,7 +35,7 @@
           "description": "PoB version used for this result."
         }
       },
-      "required": ["output", "pob"],
+      "required": ["game", "output", "pob"],
       "additionalProperties": false
     }
   },

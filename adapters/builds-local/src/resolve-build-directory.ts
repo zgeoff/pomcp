@@ -1,22 +1,33 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
+import type { Game } from '@pomcp/session';
 import { parseXML } from './parse-xml.ts';
 
-export function resolveBuildDirectory(home: string, override?: string) {
+interface Location {
+  path: string;
+  game: Game;
+}
+
+export function resolveBuildDirectory(home: string, installation: Location, override?: string) {
   try {
-    return resolveFolder(home, override);
+    return resolveFolder(home, installation, override);
   } catch {
     return { kind: 'refused' as const, message: 'Cannot read Settings.xml. Set --dir.' };
   }
 }
 
-function resolveFolder(home: string, override?: string) {
+function resolveFolder(home: string, installation: Location, override?: string) {
   if (override !== undefined) {
     return resolve(override);
   }
 
   const documents = [join(home, 'Documents'), join(home, 'OneDrive', 'Documents')];
-  const folders = documents.map((path) => join(path, 'Path of Building (PoE2)'));
+  const game = installation.game;
+  const name = game === 'PoE1' ? 'Path of Building' : 'Path of Building (PoE2)';
+
+  const folders = existsSync(join(installation.path, 'installed.cfg'))
+    ? documents.map((parent) => join(parent, name))
+    : [installation.path];
 
   const folder =
     folders.find((path) => existsSync(join(path, 'Settings.xml'))) ??
@@ -36,10 +47,10 @@ function resolveFolder(home: string, override?: string) {
       return { kind: 'refused' as const, message: 'Cannot read Settings.xml. Set --dir.' };
     }
 
-    const config = parseXML(readFileSync(settings, 'utf8'));
+    const config = parseXML(readFileSync(settings, 'utf8'), game);
 
-    if (!config) {
-      return { kind: 'refused' as const, message: 'Invalid PoE2 Settings.xml. Set --dir.' };
+    if (!config || config.build) {
+      return { kind: 'refused' as const, message: `Invalid ${game} Settings.xml. Set --dir.` };
     }
 
     if (config.directory !== undefined && config.directory !== '') {

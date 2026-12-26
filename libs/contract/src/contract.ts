@@ -11,12 +11,14 @@ const code = z
 const directory = z
   .string()
   .min(1)
-  .describe('Local PoE2 Builds folder. Overrides Settings.xml.')
+  .describe('Local Builds folder for the selected game. Overrides Settings.xml only.')
   .optional();
 
 const names = z.array(z.string());
+const game = z.enum(['PoE1', 'PoE2']).describe('Game identified by the installed PoB manifest.');
 
 const output = z.strictObject({
+  game,
   output: z.string(),
   pob: z.string().describe('PoB version used for this result.'),
 });
@@ -30,7 +32,7 @@ export const contract = {
         mcp.tool({
           name: 'pomcp_execute',
           description:
-            'Run Lua in your local PoE2 session and return the output and installed PoB version. Start with return help() or return pob.builds(), then pob.open("name"). Globals persist until reset. Only pob.propose creates a comparison XML. Return a small result or use inspect().',
+            'Run Lua in the selected PoE1 or PoE2 session and return the output, game and PoB version. Start with return help() or return pob.builds(), then pob.open("name"). Globals persist until reset. Only pob.propose creates a comparison XML. Return a small result or use inspect().',
         }),
       )
       .input(z.strictObject({ code }))
@@ -57,13 +59,14 @@ export const contract = {
       )
       .output(output),
     builds: procedure
-      .meta(mcp.tool({ description: 'List saved PoE2 build names relative to Builds.' }))
+      .meta(mcp.tool({ description: 'List saved builds for the selected game.' }))
       .input(z.strictObject({ dir: directory }))
-      .output(z.strictObject({ builds: names })),
+      .output(z.strictObject({ game, builds: names })),
     doctor: procedure
       .meta(
         mcp.tool({
-          description: 'Check installed PoB2 and show its version, location and Builds folder.',
+          description:
+            'Show the game, PoB version, installation and Builds folder. Set POMCP_POB_DIR to select PoB.',
         }),
       )
       .input(
@@ -74,6 +77,7 @@ export const contract = {
       )
       .output(
         z.strictObject({
+          game,
           pob: z.string(),
           directory: z.string(),
           builds: z.number().nullable(),

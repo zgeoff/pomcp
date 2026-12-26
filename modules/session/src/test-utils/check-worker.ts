@@ -9,7 +9,7 @@ export async function checkWorker(worker: Worker, respond: (message: Request) =>
       'pob.builds(); pob.open("Sample"); pob.changed(); pob.propose("Ring",""); pob.reload(); pob.load("XML"); pob.new(); life=42;return life',
     );
 
-    assert.deepEqual(result, { kind: 'result', pob: '0.28.0', output: '42' });
+    assert.deepEqual(result, { kind: 'result', game: 'PoE2', pob: '0.28.0', output: '42' });
 
     const failure = await run('error("stop",0)');
 
@@ -30,7 +30,7 @@ export async function checkWorker(worker: Worker, respond: (message: Request) =>
 
     const clean = await run('return life');
 
-    assert.deepEqual(clean, { kind: 'result', pob: '0.28.0', output: 'nil' });
+    assert.deepEqual(clean, { kind: 'result', game: 'PoE2', pob: '0.28.0', output: 'nil' });
   } finally {
     worker.stop();
   }

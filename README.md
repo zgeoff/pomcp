@@ -12,7 +12,8 @@
   </p>
 </div>
 
-**pomcp** lets your agent try gear and passive changes on a saved Path of Building (PoE2) character.
+**pomcp** lets your agent try gear and passive changes on a saved Path of Building character in PoE
+1 or PoE 2.
 
 Grinding Gear Games has no affiliation with pomcp and does not sponsor or endorse it.
 
@@ -23,10 +24,12 @@ build.
 
 ## Install
 
-Install [PoB2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/latest)
-first. If you use Linux, Wine or a custom or portable installation,
-[set `POMCP_POB_DIR`](./docs/reference/session.md#setup-and-discovery). On Windows, pomcp finds the
-default installation.
+Install Path of Building Community for
+[PoE 1](https://github.com/PathOfBuildingCommunity/PathOfBuilding/releases/latest) or
+[PoE 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/latest). On Windows,
+pomcp finds a single default installation. If both default folders exist,
+[set `POMCP_POB_DIR`](./docs/reference/session.md#setup-and-discovery) to choose one. Use the same
+setting for portable copies, custom paths, Wine or Linux.
 
 The installer verifies the [pomcp download](https://github.com/zgeoff/pomcp/releases/latest) and
 runs `pomcp doctor`. See the release assets for download sizes. Calculations use local PoB files
@@ -50,7 +53,7 @@ To install manually, run `npm install -g @zgeoff/pomcp` (Node.js 22+). Or extrac
 
 ## Usage
 
-Save your build in PoB. Check the version and folder. Replace `Ranger` with your build name.
+Save your build in PoB. Check the game and Builds folder. Replace `Ranger` with your build name.
 
 ```sh
 pomcp doctor --human
@@ -72,11 +75,12 @@ If the client can't find `pomcp`, set `command` to the printed file path. Use `/
 
 ## Features
 
-> On my Ranger, how much damage do I lose when the boss isn't shocked?
+> On my PoE 2 Ranger, how much damage do I lose when the boss isn't shocked?
 
 Compare the same skill with shock on and off. Plan around the lower DPS for long fights.
 
-> I've got three passive points. Which nearby nodes give me the most Life without a respec?
+> My PoE 1 Scion has three passive points. Which nearby nodes give me the most Life without a
+> respec?
 
 Ask for the path including travel nodes. Save the result as `Three Points` and compare it in PoB.
 

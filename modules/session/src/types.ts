@@ -1,3 +1,5 @@
+export type Game = 'PoE1' | 'PoE2';
+
 export interface Refusal {
   kind: 'refused';
   message: string;
@@ -26,7 +28,7 @@ export type Request =
 export type Answer = { value: number | string | string[] | boolean } | { error: string };
 
 export type Result =
-  | { kind: 'result'; output: string; pob: string }
+  | { kind: 'result'; game: Game; output: string; pob: string }
   | Refusal
   | { kind: 'lost'; message: string };
 

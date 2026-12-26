@@ -3,7 +3,7 @@
     "builds": {
       "flags": [
         {
-          "description": "Local PoE2 Builds folder. Overrides Settings.xml.",
+          "description": "Local Builds folder for the selected game. Overrides Settings.xml only.",
           "field": "dir",
           "flag": "dir",
           "fromFile": false,
@@ -22,9 +22,14 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "game": {
+            "description": "Game identified by the installed PoB manifest.",
+            "enum": ["PoE1", "PoE2"],
+            "type": "string"
           }
         },
-        "required": ["builds"],
+        "required": ["game", "builds"],
         "type": "object"
       },
       "path": "pomcp.builds",
@@ -33,7 +38,7 @@
     "doctor": {
       "flags": [
         {
-          "description": "Local PoE2 Builds folder. Overrides Settings.xml.",
+          "description": "Local Builds folder for the selected game. Overrides Settings.xml only.",
           "field": "dir",
           "flag": "dir",
           "fromFile": false,
@@ -63,6 +68,11 @@
           "directory": {
             "type": "string"
           },
+          "game": {
+            "description": "Game identified by the installed PoB manifest.",
+            "enum": ["PoE1", "PoE2"],
+            "type": "string"
+          },
           "pob": {
             "type": "string"
           },
@@ -73,7 +83,7 @@
             "type": "string"
           }
         },
-        "required": ["pob", "directory", "builds", "source", "reason"],
+        "required": ["game", "pob", "directory", "builds", "source", "reason"],
         "type": "object"
       },
       "path": "pomcp.doctor",
@@ -85,7 +95,7 @@
     "run": {
       "flags": [
         {
-          "description": "Local PoE2 Builds folder. Overrides Settings.xml.",
+          "description": "Local Builds folder for the selected game. Overrides Settings.xml only.",
           "field": "dir",
           "flag": "dir",
           "fromFile": false,
@@ -129,6 +139,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "game": {
+            "description": "Game identified by the installed PoB manifest.",
+            "enum": ["PoE1", "PoE2"],
+            "type": "string"
+          },
           "output": {
             "type": "string"
           },
@@ -137,7 +152,7 @@
             "type": "string"
           }
         },
-        "required": ["output", "pob"],
+        "required": ["game", "output", "pob"],
         "type": "object"
       },
       "path": "pomcp.run",

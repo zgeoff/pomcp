@@ -60,7 +60,11 @@ export function createWorker(options: Options): Worker {
           active = started;
 
           await started.child.stdin.write(`${String(Buffer.byteLength(script))}\n${script}`);
-          await started.child.stdin.write(snapshot.sources);
+
+          for (const chunk of snapshot.sources) {
+            await started.child.stdin.write(chunk);
+            await started.child.stdin.flush();
+          }
         }
 
         const signal = active.controller.signal;
@@ -118,7 +122,13 @@ function start(options: Options, version: string) {
     stderr: 'ignore',
   });
 
-  return { child, version, controller: new AbortController(), reader: child.stdout.getReader() };
+  return {
+    child,
+    version,
+    game: options.installation.game,
+    controller: new AbortController(),
+    reader: child.stdout.getReader(),
+  };
 }
 
 async function run(
@@ -137,7 +147,7 @@ async function run(
     const frame = message.parse(JSON.parse(line));
 
     if (frame.kind === 'result') {
-      return { kind: 'result', output: frame.output, pob: worker.version };
+      return { kind: 'result', game: worker.game, output: frame.output, pob: worker.version };
     }
 
     if (frame.kind === 'error') {

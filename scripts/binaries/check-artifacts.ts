@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { $ } from 'bun';
 import { version } from '../../packages/pomcp/package.json';
 import { checkPortable } from './check-portable.ts';
 import { checkSession } from './check-session.ts';
+import { releases } from './constants.ts';
 
 const folder = await mkdtemp(join(tmpdir(), 'pomcp-'));
 
@@ -34,7 +35,6 @@ try {
 
   const commands = [[join(folder, binary)], [node, npm]];
 
-  const installation = await checkPortable(folder);
   const notices = await readFile(join(folder, 'THIRD-PARTY.txt'), 'utf8');
 
   assert.match(notices, /Copyright \(c\) 2016 David Gowor/u);
@@ -45,7 +45,6 @@ try {
     USERPROFILE: folder,
     APPDATA: folder,
     PATH: folder,
-    POMCP_POB_DIR: installation,
   };
 
   const missing = await $`${join(folder, binary)} doctor --setup --dir ${folder}`
@@ -56,61 +55,108 @@ try {
   assert.notEqual(missing.exitCode, 0);
   assert.match(missing.stderr.toString(), /POMCP_POB_DIR/u);
 
-  if (windows) {
-    const automatic: NodeJS.ProcessEnv = { ...environment };
+  const automatic: NodeJS.ProcessEnv = { ...environment };
 
-    delete automatic['POMCP_POB_DIR'];
+  delete automatic['POMCP_POB_DIR'];
 
-    const detected = await $`${join(folder, binary)} doctor --dir ${folder} --human`
-      .env(automatic)
-      .text();
+  for (const release of releases) {
+    const parent = join(folder, release.game);
 
-    assert.ok(detected.includes(`${installation} (Windows default)`));
-  }
+    await mkdir(parent);
 
-  for (const [index, command] of commands.entries()) {
-    const directory = join(folder, `builds-${index}`);
+    const installation = await checkPortable(parent, release);
 
-    await mkdir(directory);
+    if (windows) {
+      const documents = release.game === 'PoE1' ? 'Path of Building' : 'Path of Building (PoE2)';
+      const settings = join(parent, 'Documents', documents);
+      const marker = join(installation, 'installed.cfg');
+      const saves = join(parent, 'Skills & Gear');
 
-    const run = (...words: string[]) =>
-      $`${command} ${words} --dir ${directory} --human`.env(environment).cwd(folder).quiet().text();
+      await mkdir(settings, { recursive: true });
+      await writeFile(marker, '');
 
-    const doctor = await run('doctor');
+      await writeFile(
+        join(settings, 'Settings.xml'),
+        `<${release.root}><Misc buildPath="${Bun.escapeHTML(saves)}"/></${release.root}>`,
+      );
 
-    assert.ok(doctor.includes(`${installation} (POMCP_POB_DIR)`));
-    assert.match(doctor, /PoB 0\.28\.0/u);
+      const detected = await $`${join(folder, binary)} doctor --human`
+        .env({ ...automatic, APPDATA: parent, USERPROFILE: parent, HOME: parent })
+        .text();
 
-    const xml = await run('run', '--code', 'pob.new(); return pob.export()');
+      assert.ok(detected.includes(`${installation} (Windows default)`));
+      assert.ok(detected.includes(`Builds in ${saves} (`));
 
-    assert.match(xml, /<PathOfBuilding2>/u);
-
-    const original = join(directory, 'Sample.xml');
-
-    await writeFile(original, xml);
-
-    if (index === 0) {
-      const workerName = windows ? 'pomcp-worker.exe' : 'pomcp-worker';
-      const worker = join(folder, workerName);
-      const check = resolve('adapters/worker-luajit/src/test-utils/check-frames.ts');
-
-      await $`bun ${check} ${worker} ${installation} ${original}`;
+      await unlink(marker);
     }
 
-    const script = join(directory, 'test.lua');
+    await rename(installation, join(folder, release.folder));
+  }
 
-    await writeFile(script, 'return pob.recalculate().Life');
+  if (windows) {
+    const both = await $`${join(folder, binary)} doctor --human`.env(automatic).quiet().nothrow();
 
-    const life = await run('run', '--build', 'Sample', script);
+    assert.notEqual(both.exitCode, 0);
+    assert.match(both.stderr.toString(), /both.*POMCP_POB_DIR/u);
+  }
 
-    assert.equal(life.trim(), '42');
+  for (const release of releases) {
+    const installation = join(folder, release.folder);
+    const selected = { ...environment, POMCP_POB_DIR: installation };
+    const other = releases.find((candidate) => candidate.game !== release.game);
 
-    await checkSession(command, directory, environment, xml);
+    assert.ok(other);
 
-    const after = await readFile(original, 'utf8');
+    for (const [index, command] of commands.entries()) {
+      const directory = join(folder, `builds-${release.game}-${index}`);
 
-    assert.equal(after, xml);
-    process.stdout.write(`Verified ${command.join(' ')}\n`);
+      await mkdir(directory);
+
+      const run = (...words: string[]) =>
+        $`${command} ${words} --dir ${directory} --human`.env(selected).cwd(folder).quiet().text();
+
+      const doctor = await run('doctor');
+
+      assert.ok(doctor.includes(`${installation} (POMCP_POB_DIR)`));
+      assert.ok(doctor.includes(`${release.game} · PoB ${release.version}`));
+
+      const xml = await run('run', '--code', 'pob.new(); return pob.export()');
+
+      assert.ok(xml.includes(`<${release.root}>`));
+
+      const original = join(directory, 'Sample.xml');
+
+      await writeFile(original, xml);
+
+      if (index === 0 && release.game === 'PoE2') {
+        const workerName = windows ? 'pomcp-worker.exe' : 'pomcp-worker';
+        const worker = join(folder, workerName);
+        const check = resolve('adapters/worker-luajit/src/test-utils/check-frames.ts');
+
+        await $`bun ${check} ${worker} ${installation} ${original}`;
+      }
+
+      const script = join(directory, 'test.lua');
+
+      await writeFile(script, 'return pob.recalculate().Life');
+
+      const life = await run('run', '--build', 'Sample', script);
+
+      assert.equal(life.trim(), release.life);
+
+      await writeFile(join(directory, 'Other.xml'), `<${other.root}><Build/></${other.root}>`);
+
+      await checkSession(command, directory, selected, {
+        xml,
+        release,
+        other: join(folder, other.folder),
+      });
+
+      const after = await readFile(original, 'utf8');
+
+      assert.equal(after, xml);
+      process.stdout.write(`Verified ${release.game} ${command.join(' ')}\n`);
+    }
   }
 } finally {
   await rm(folder, { recursive: true, force: true });

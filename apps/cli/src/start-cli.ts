@@ -5,7 +5,7 @@ import { createRouterClient, implement } from '@orpc/server';
 import { createBuilds, resolveBuildDirectory } from '@pomcp/builds-local';
 import { contract } from '@pomcp/contract';
 import { createSession } from '@pomcp/session';
-import type { Result } from '@pomcp/session';
+import type { Refusal, Result, Worker } from '@pomcp/session';
 import { createWorker } from '@pomcp/worker-luajit';
 import type { Installation } from '@pomcp/worker-luajit';
 import { runContractCLI } from '@zgeoff/orpc-cli';
@@ -17,7 +17,7 @@ import { escapeControls } from './escape-controls.ts';
 interface Options {
   clock: Clock;
   home: string;
-  installation: Installation;
+  installation: Installation | Refusal;
   executable: string;
   version: string;
   io: CLIIO;
@@ -25,11 +25,33 @@ interface Options {
 }
 
 export async function startCLI(options: Options, argv: string[]) {
-  const worker = createWorker({ ...options, timeoutMs: 15_000 });
   const api = implement(contract).pomcp;
-  const directory = (override?: string) => resolveBuildDirectory(options.home, override);
-  const session = (folder: string) => createSession(createBuilds(folder), worker);
-  let local: ReturnType<typeof session> | undefined;
+  let worker: Worker | undefined;
+  let local: ReturnType<typeof createSession> | undefined;
+
+  const open = (override?: string) => {
+    const installation = options.installation;
+
+    if (installation.kind === 'refused') {
+      return installation;
+    }
+
+    const folder = resolveBuildDirectory(options.home, installation, override);
+
+    if (typeof folder !== 'string') {
+      return folder;
+    }
+
+    const builds = createBuilds(folder, installation.game);
+
+    const startSession = () => {
+      worker = createWorker({ ...options, installation, timeoutMs: 15_000 });
+
+      return createSession(builds, worker);
+    };
+
+    return { kind: 'ready' as const, installation, folder, builds, startSession };
+  };
 
   const tools = {
     execute: api.execute.handler(async (ctx) => {
@@ -49,13 +71,13 @@ export async function startCLI(options: Options, argv: string[]) {
   };
 
   const serve = async (override?: string) => {
-    const folder = directory(override);
+    const selected = open(override);
 
-    if (typeof folder !== 'string') {
-      return folder.message;
+    if (selected.kind === 'refused') {
+      return selected.message;
     }
 
-    local = session(folder);
+    local = selected.startSession();
 
     const server = new McpServer({ name: 'pomcp', version: options.version });
 
@@ -66,7 +88,7 @@ export async function startCLI(options: Options, argv: string[]) {
     // The MCP SDK exposes a callback property instead of EventTarget.
     // oxlint-disable-next-line unicorn/prefer-add-event-listener
     server.server.onclose = () => {
-      worker.stop();
+      worker?.stop();
       closed.resolve();
     };
 
@@ -102,56 +124,57 @@ export async function startCLI(options: Options, argv: string[]) {
           throw refuse({ message: 'Give up to 2 MiB of Lua.' });
         }
 
-        const folder = directory(input.dir);
+        const selected = open(input.dir);
 
-        if (typeof folder !== 'string') {
-          throw refuse({ message: folder.message });
+        if (selected.kind === 'refused') {
+          throw refuse({ message: selected.message });
         }
 
-        const result = await session(folder).run(code, input.build);
+        const result = await selected.startSession().run(code, input.build);
 
         return resolveOutput(result, refuse);
       }),
       builds: api.builds.handler(async (ctx) => {
         const refuse = ctx.errors.REFUSED;
-        const folder = directory(ctx.input.dir);
+        const selected = open(ctx.input.dir);
 
-        if (typeof folder !== 'string') {
-          throw refuse({ message: folder.message });
+        if (selected.kind === 'refused') {
+          throw refuse({ message: selected.message });
         }
 
-        const builds = await createBuilds(folder).list();
+        const builds = await selected.builds.list();
 
         if (!Array.isArray(builds)) {
           throw refuse({ message: builds.message });
         }
 
-        return { builds };
+        return { builds, game: selected.installation.game };
       }),
       doctor: api.doctor.handler(async (ctx) => {
         const input = ctx.input;
         const refuse = ctx.errors.REFUSED;
-        const folder = directory(input.dir);
+        const selected = open(input.dir);
 
-        if (typeof folder !== 'string') {
-          throw refuse({ message: folder.message });
+        if (selected.kind === 'refused') {
+          throw refuse({ message: selected.message });
         }
 
-        const builds = await createBuilds(folder).list();
-        const response = await session(folder).run('return pob.version()');
+        const builds = await selected.builds.list();
+        const response = await selected.startSession().run('return pob.version()');
 
         const result = resolveOutput(response, refuse);
 
-        if (result.output !== result.pob || options.installation.path === undefined) {
+        if (result.output !== result.pob) {
           throw refuse({ message: 'PoB version mismatch. Finish the update and retry.' });
         }
 
         return {
           pob: result.pob,
-          directory: folder,
+          game: result.game,
+          directory: selected.folder,
           builds: Array.isArray(builds) ? builds.length : null,
-          source: options.installation.path,
-          reason: options.installation.reason,
+          source: selected.installation.path,
+          reason: selected.installation.reason,
         };
       }),
       version: api.version.handler(() => ({ version: options.version })),
@@ -177,7 +200,7 @@ export async function startCLI(options: Options, argv: string[]) {
       client: createRouterClient(router),
     });
   } finally {
-    worker.stop();
+    worker?.stop();
   }
 }
 
@@ -187,7 +210,7 @@ interface Failure {
 
 function resolveOutput(result: Result, refuse: (input: Failure) => Error) {
   if (result.kind === 'result') {
-    return { output: result.output, pob: result.pob };
+    return { output: result.output, pob: result.pob, game: result.game };
   }
 
   throw refuse({ message: result.message });

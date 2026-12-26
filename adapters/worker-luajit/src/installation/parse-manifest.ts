@@ -1,12 +1,15 @@
+import type { Game } from '@pomcp/session';
 import { SaxesParser } from 'saxes';
 
+const foulborn = 'Data/ModFoulbornMap.jsonc';
 const folders = ['Modules/', 'Classes/', 'Data/', 'TreeData/', 'lua/'];
 
 export function parseManifest(text: string) {
   const files = new Map<string, string>();
 
   let version: string | undefined;
-  let supported = false;
+  let game: Game | undefined;
+  let hasDefault = false;
   let valid = true;
   let depth = 0;
 
@@ -33,14 +36,21 @@ export function parseManifest(text: string) {
     } else if (name === 'Version') {
       valid &&= version === undefined;
       version = attributes['number'];
-    } else if (name === 'Source' && attributes['part'] === 'default') {
-      supported =
-        attributes['url']?.includes('/PathOfBuildingCommunity/PathOfBuilding-PoE2/') === true;
+    } else if (name === 'Source') {
+      const source = parseGame(attributes['url'] ?? '');
+
+      if (attributes['part'] === 'default') {
+        valid &&= !hasDefault;
+        hasDefault = true;
+      }
+
+      game ??= source;
+      valid &&= source !== undefined && source === game;
     } else if (name === 'File') {
       const path = attributes['name'];
       const hash = attributes['sha1'];
 
-      if (path?.endsWith('.lua') === true) {
+      if (path === foulborn || path?.endsWith('.lua') === true) {
         if (
           !isSource(path) ||
           files.has(path) ||
@@ -65,7 +75,9 @@ export function parseManifest(text: string) {
 
   if (
     !valid ||
-    !supported ||
+    !hasDefault ||
+    game === undefined ||
+    (game === 'PoE2' && files.has(foulborn)) ||
     version === undefined ||
     !/^\d+\.\d+\.\d+$/u.test(version) ||
     files.size > 4096 ||
@@ -76,7 +88,17 @@ export function parseManifest(text: string) {
     return null;
   }
 
-  return { version, files };
+  return { game, version, files };
+}
+
+const upstream = 'https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding';
+
+function parseGame(url: string): Game | undefined {
+  if (url.startsWith(`${upstream}/{branch}/`)) {
+    return 'PoE1';
+  }
+
+  return url.startsWith(`${upstream}-PoE2/{branch}/`) ? 'PoE2' : undefined;
 }
 
 const roots = new Set([

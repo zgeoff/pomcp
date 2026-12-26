@@ -1,6 +1,7 @@
+import type { Game } from '@pomcp/session';
 import { SaxesParser } from 'saxes';
 
-export function parseXML(text: string) {
+export function parseXML(text: string, game: Game) {
   let root = '';
   let directory: string | undefined;
   let depth = 0;
@@ -39,7 +40,7 @@ export function parseXML(text: string) {
     return null;
   }
 
-  if (!valid || root !== 'PathOfBuilding2') {
+  if (!valid || root !== (game === 'PoE1' ? 'PathOfBuilding' : 'PathOfBuilding2')) {
     return null;
   }
 
