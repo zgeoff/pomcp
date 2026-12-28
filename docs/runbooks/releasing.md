@@ -27,9 +27,9 @@ branch or [test them locally](../guides/build.md).
 1. After a `fix` or `feat` merges, look for a release pull request. A breaking change below 1.0
    bumps the minor version. Before releasing 1.0, set `merge: false` in `main.yml` to require a
    manual merge.
-2. Check that the GitHub release holds both archives and `SHA256SUMS`. If the Main run for the
-   release fails before it tags or uploads anything, the next push run that passes ships the
-   release.
+2. Check that the GitHub release holds both archives and `SHA256SUMS`. If the
+   [Main run](../../.github/workflows/main.yml) for the release fails before it tags or uploads
+   anything, the next push run that passes ships the release.
 3. Download both archives and `SHA256SUMS` from the GitHub release into one folder. Run
    `sha256sum -c SHA256SUMS` there. Expect `OK` for each archive.
 4. On npm, check that all three versions match and each package has provenance for the release
