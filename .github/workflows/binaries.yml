@@ -2,8 +2,6 @@ name: Binaries
 on:
   workflow_call:
     outputs:
-      mode:
-        value: ${{ jobs.collect.outputs.mode }}
       version:
         value: ${{ jobs.collect.outputs.version }}
       bundle:
@@ -99,7 +97,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      mode: ${{ steps.mode.outputs.mode }}
       bundle: ${{ github.sha }}-${{ github.run_attempt }}
       version: ${{ steps.collect.outputs.version }}
       sha256sums: ${{ steps.collect.outputs.sha256sums }}
@@ -110,17 +107,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
-          filter: ''
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
           no-cache: true
-      - name: Check whether this commit can release
-        if: github.event_name == 'push'
-        id: mode
-        run: bun run --silent ci:release-mode
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pomcp-ubuntu-24.04-${{ github.sha }}

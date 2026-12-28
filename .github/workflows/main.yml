@@ -6,19 +6,17 @@ on:
     inputs:
       tests: { type: string, default: '' }
 permissions: { contents: read }
-# chex-allow main-run-concurrency: a newer push must not displace the only run that can ship the release merge
 concurrency:
-  queue: max
   group:
     ${{ github.event_name == 'push' && 'main-run-push' || format('main-run-{0}', github.run_id) }}
   cancel-in-progress: false
 jobs:
   pick-tests:
     permissions: { contents: read, actions: read }
-    uses: zgeoff/tools/.github/workflows/pick-tests.yml@ce91646b80c52d577dd1ed944fdc901af04831c7 # main
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@dd9d4d48abcaec71a21dd3f0ef8d81fed98d7cea # main
     with: { only: '${{ inputs.tests }}' }
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@ce91646b80c52d577dd1ed944fdc901af04831c7 # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@dd9d4d48abcaec71a21dd3f0ef8d81fed98d7cea # main
   binaries:
     needs: [pick-tests, checks]
     if: fromJSON(needs.pick-tests.outputs.runs)['binaries']
@@ -28,11 +26,10 @@ jobs:
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
-      needs.binaries.result == 'success' && contains(fromJSON('["ship","update"]'),
-      needs.binaries.outputs.mode) }}
+      needs.binaries.result == 'success' }}
     concurrency: { group: release, cancel-in-progress: false, queue: max }
     permissions: { contents: write, pull-requests: write }
-    uses: zgeoff/tools/.github/workflows/release-please.yml@ce91646b80c52d577dd1ed944fdc901af04831c7 # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@dd9d4d48abcaec71a21dd3f0ef8d81fed98d7cea # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
       merge: true
@@ -40,14 +37,12 @@ jobs:
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
-  # A retry can find an existing release even when release-please created nothing this time.
+  # Ships the current version when no earlier run finished it, whichever run tagged it.
   release-assets:
     needs: [release, binaries]
-    if: >-
-      github.event_name == 'push' && vars.RELEASE_ENABLED == 'true' && needs.binaries.outputs.mode
-      == 'ship'
+    if: github.event_name == 'push' && vars.RELEASE_ENABLED == 'true'
     permissions: { contents: write, id-token: write, attestations: write }
-    uses: zgeoff/tools/.github/workflows/release-assets.yml@ce91646b80c52d577dd1ed944fdc901af04831c7 # main
+    uses: zgeoff/tools/.github/workflows/release-assets.yml@dd9d4d48abcaec71a21dd3f0ef8d81fed98d7cea # main
     with:
       artifact: assets-${{ needs.binaries.outputs.bundle }}
       sums-sha256: ${{ needs.binaries.outputs.sha256sums }}
@@ -60,7 +55,7 @@ jobs:
       needs.release-assets.outputs.tag != ''
     concurrency: { group: npm-publish, cancel-in-progress: false, queue: max }
     permissions: { contents: read, id-token: write }
-    uses: zgeoff/tools/.github/workflows/npm-publish.yml@ce91646b80c52d577dd1ed944fdc901af04831c7 # main
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@dd9d4d48abcaec71a21dd3f0ef8d81fed98d7cea # main
     with:
       artifact: npm-${{ needs.binaries.outputs.bundle }}
       packed: ${{ needs.binaries.outputs.native }}
@@ -78,7 +73,7 @@ jobs:
       needs.release-assets.outputs.tag != ''
     concurrency: { group: npm-publish, cancel-in-progress: false, queue: max }
     permissions: { contents: read, id-token: write }
-    uses: zgeoff/tools/.github/workflows/npm-publish.yml@ce91646b80c52d577dd1ed944fdc901af04831c7 # main
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@dd9d4d48abcaec71a21dd3f0ef8d81fed98d7cea # main
     with:
       artifact: npm-${{ needs.binaries.outputs.bundle }}
       packed: ${{ needs.binaries.outputs.wrapper }}
