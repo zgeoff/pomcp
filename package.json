@@ -59,7 +59,6 @@
     "test:related": "rig related",
     "build": "bun scripts/binaries/pack.ts",
     "ci:artifacts": "bun scripts/binaries/check-artifacts.ts",
-    "ci:release-mode": "bun scripts/release/write-release-mode.ts",
     "ci:verify-npm": "bun scripts/release/check-npm.ts",
     "ci:collect": "bun scripts/binaries/collect-artifacts.ts",
     "boundaries": "turbo boundaries"
