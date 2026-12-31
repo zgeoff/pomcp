@@ -9,7 +9,8 @@ permissions: { contents: read }
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Two 10-second lookups per round and ten shared 30-second waits take at most 8m40s.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
